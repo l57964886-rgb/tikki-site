@@ -154,7 +154,7 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
    var box=document.getElementById("listAvatars");
    if(!j||!j.ok||!j.items.length){box.innerHTML='<div class="hint">Новых предложений нет</div>';return}
    box.innerHTML=j.items.map(function(it){
-    return '<div class="avline"><img src="img/proposals/'+esc(it.file)+'" alt="">'+
+    return '<div class="avline"><img src="'+SITE+'/img/proposals/'+esc(it.file)+'" alt="">'+
       '<div class="avinfo">#'+it.id+(it.nick?' · '+esc(it.nick):'')+'<small>'+esc(it.date)+'</small></div>'+
       '<button data-act="approve" data-id="'+it.id+'" class="ok">Добавить</button>'+
       '<button data-act="reject" data-id="'+it.id+'" class="no">Нет</button></div>'}).join("");
