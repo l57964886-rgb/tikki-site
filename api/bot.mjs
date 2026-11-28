@@ -11,6 +11,9 @@ const WELCOME_IMG = SITE + "/img/tikki.jpg";
 const PAGE = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Админка Тикки</title>
+<link rel="icon" href="${SITE}/favicon.png" sizes="any">
+<link rel="icon" href="${SITE}/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="${SITE}/apple-touch-icon.png">
 <style>
 :root{--bgimg:url('${SITE}/img/admin-bg.jpg');--bg:#0b0409;--card:rgba(28,12,24,.72);--card2:rgba(38,16,32,.72);--line:rgba(255,120,160,.16);--text:#f9eff5;--dim:#b79aa9;--red:#ff2e63;--gold:#ffbe55}
 *{box-sizing:border-box}
@@ -74,6 +77,9 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
 .avline .ok{background:var(--red);border:1px solid var(--red);color:#fff}
 .avline .no:hover{border-color:var(--red);color:var(--red)}
 .hint{color:var(--dim);font-size:.75rem;margin-top:8px}
+.hide-chip{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:.66rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.3px;color:#9fb0c9;background:rgba(120,150,200,.14);border:1px solid rgba(120,150,200,.4)}
+.hiddenuser{opacity:.62}
 .title-chip{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:.66rem;font-weight:800;
   text-transform:uppercase;letter-spacing:.3px;color:var(--gold);background:rgba(255,190,85,.14);border:1px solid rgba(255,190,85,.45)}
 </style></head><body>
@@ -139,7 +145,8 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
       <input id="ttl" placeholder="Помощь с озвучкой" maxlength="32">
       <div class="row"><button id="setTitle">Выдать звание</button></div>
       <div class="msg" id="msgTitle"></div>
-      <div class="list" id="listUsers"></div>
+      <div class="row"><button class="ghost" type="button" id="toggleUsers">Аккаунты <span id="usersN"></span></button></div>
+      <div class="list" id="listUsers" hidden></div>
     </div>
 
     <div class="card">
@@ -208,6 +215,16 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
   .catch(function(){say("msgNew","Сайт не ответил","err")});
  };
 
+ function setVisible(id, hidden){
+  if(!k()){say("msgTitle","Введите ключ","err");return}
+  fetch(FN+"?user_visibility=1",{method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({key:k(),id:id,hidden:hidden==="1"})}).then(function(r){return r.json()})
+  .then(function(j){
+   if(j&&j.ok){ say("msgTitle", j.hidden?"Аккаунт скрыт":"Аккаунт снова виден","ok"); loadUsers(); }
+   else say("msgTitle","Ошибка: "+((j&&j.error)||"?"),"err");
+  }).catch(function(){say("msgTitle","Сайт не ответил","err")});
+ }
+
  function loadNews(){
   if(!k())return;
   fetch(FN+"?news_list=1&key="+encodeURIComponent(k())).then(function(r){return r.json()}).then(function(j){
@@ -253,17 +270,42 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
  }
 
  /* звания */
+ var USERS=[], USERS_OPEN=false, USERS_ALL=false;
+ document.getElementById("toggleUsers").onclick=function(){
+  var box=document.getElementById("listUsers");
+  USERS_OPEN=!USERS_OPEN; box.hidden=!USERS_OPEN;
+  if(USERS_OPEN) paintUsers();
+ };
+ function paintUsers(){
+  var box=document.getElementById("listUsers");
+  var n=document.getElementById("usersN");
+  if(n) n.textContent = USERS.length ? "("+USERS.length+")" : "";
+  if(!USERS.length){box.innerHTML='<div class="hint">Пока нет аккаунтов</div>';return}
+  var list = USERS_ALL ? USERS : USERS.slice(0,8);
+  box.innerHTML=list.map(function(u){
+    return '<div class="item'+(u.hidden?' hiddenuser':'')+'"><div>#'+u.id+' '+esc(u.nick)+
+      (u.hidden?'<span class="hide-chip">скрыт</span>':'')+
+      (u.title?'<span class="title-chip">'+esc(u.title)+'</span>':'')+
+      '<small>'+(u.tg?'tg '+u.tg:'без Telegram')+' · с '+u.since+'</small></div>'+
+      '<button data-id="'+u.id+'">Выбрать</button>'+
+      '<button data-vis="'+(u.hidden?'0':'1')+'" data-uid="'+u.id+'">'+(u.hidden?'Показать':'Скрыть')+'</button></div>'}).join("");
+   box.querySelectorAll("button[data-id]").forEach(function(b){
+    b.onclick=function(){document.getElementById("tnick").value=b.getAttribute("data-id")}});
+   box.querySelectorAll("button[data-vis]").forEach(function(b){
+    b.onclick=function(){ setVisible(b.getAttribute("data-uid"), b.getAttribute("data-vis")); }});
+  if(!USERS_ALL && USERS.length>8){
+    var more=document.createElement("div");
+    more.className="hint";
+    more.innerHTML='<button class="ghost" type="button" id="usersAll" style="margin-top:8px">Показать все ('+USERS.length+')</button>';
+    box.appendChild(more);
+    more.querySelector("#usersAll").onclick=function(){ USERS_ALL=true; paintUsers(); };
+  }
+ }
  function loadUsers(){
   if(!k())return;
   fetch(FN+"?users=1&key="+encodeURIComponent(k())).then(function(r){return r.json()}).then(function(j){
-   var box=document.getElementById("listUsers");
-   if(!j||!j.ok||!j.users.length){box.innerHTML='<div class="hint">Пока нет аккаунтов</div>';return}
-   box.innerHTML=j.users.map(function(u){
-    return '<div class="item"><div>#'+u.id+' '+esc(u.nick)+(u.title?'<span class="title-chip">'+esc(u.title)+'</span>':'')+
-      '<small>'+(u.tg?'tg '+u.tg:'без Telegram')+' · с '+u.since+'</small></div>'+
-      '<button data-id="'+u.id+'">Выбрать</button></div>'}).join("");
-   box.querySelectorAll("button[data-id]").forEach(function(b){
-    b.onclick=function(){document.getElementById("tnick").value=b.getAttribute("data-id")}});
+   USERS = (j && j.ok && j.users) ? j.users : [];
+   paintUsers();
   }).catch(function(){});
  }
 
@@ -563,6 +605,12 @@ async function handle(req, res) {
   if (q.avatar_act) {
     if (!adminOk) return res.status(403).json({ ok: false, error: "Неверный ключ" });
     const r = await apiCall({ action: "avatars_act", id: String(body.id || ""), what: String(body.what || ""), sig: sig("avatars_act") });
+    return res.status(200).json(r || { ok: false, error: "Сервер не ответил" });
+  }
+
+  if (q.user_visibility) {
+    if (!adminOk) return res.status(403).json({ ok: false, error: "Неверный ключ" });
+    const r = await apiCall({ action: "user_visibility", id: String(body.id || ""), hidden: body.hidden ? 1 : 0, sig: sig("user_visibility") });
     return res.status(200).json(r || { ok: false, error: "Сервер не ответил" });
   }
 
