@@ -11,9 +11,9 @@ const WELCOME_IMG = SITE + "/img/tikki.jpg";
 const PAGE = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Админка Тикки</title>
-<link rel="icon" href="${SITE}/favicon.png" sizes="any">
-<link rel="icon" href="${SITE}/favicon.ico" sizes="32x32">
-<link rel="apple-touch-icon" href="${SITE}/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="${SITE}/img/avatars/av-56.png">
+<link rel="apple-touch-icon" href="${SITE}/img/avatars/av-56.png">
+<link rel="mask-icon" href="${SITE}/img/avatars/av-56.png" color="#ff2e63">
 <style>
 :root{--bgimg:url('${SITE}/img/admin-bg.jpg');--bg:#0b0409;--card:rgba(28,12,24,.72);--card2:rgba(38,16,32,.72);--line:rgba(255,120,160,.16);--text:#f9eff5;--dim:#b79aa9;--red:#ff2e63;--gold:#ffbe55}
 *{box-sizing:border-box}
@@ -77,6 +77,8 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
 .avline .ok{background:var(--red);border:1px solid var(--red);color:#fff}
 .avline .no:hover{border-color:var(--red);color:var(--red)}
 .hint{color:var(--dim);font-size:.75rem;margin-top:8px}
+.ic{display:inline-block;padding:2px 7px;border-radius:7px;font:800 .62rem/1.4 Nunito,system-ui,sans-serif;
+  letter-spacing:.6px;color:var(--red);background:rgba(255,46,99,.12);border:1px solid rgba(255,46,99,.35)}
 .hide-chip{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:.66rem;font-weight:800;
   text-transform:uppercase;letter-spacing:.3px;color:#9fb0c9;background:rgba(120,150,200,.14);border:1px solid rgba(120,150,200,.4)}
 .hiddenuser{opacity:.62}
@@ -111,7 +113,7 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
   <div class="grid two">
 
     <div class="card">
-      <h2>🆕 Новинки</h2>
+      <h2><span class="ic">NEW</span> Новинки</h2>
       <p class="sub">Появляются в боте по кнопке «Что нового».</p>
       <label for="nl">Подпись</label>
       <input id="nl" placeholder="7 сезон · 7 серия">
@@ -125,7 +127,7 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
     </div>
 
     <div class="card">
-      <h2>🖼 Предложенные аватарки</h2>
+      <h2><span class="ic">IMG</span> Предложенные аватарки</h2>
       <p class="sub">Одобренные сразу появятся в выборе у всех.</p>
       <div class="list" id="listAvatars"></div>
       <div class="msg" id="msgAv"></div>
@@ -137,7 +139,7 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
   <div class="grid" style="margin-top:16px">
 
     <div class="card">
-      <h2>★ Звания</h2>
+      <h2><span class="ic">★</span> Звания</h2>
       <p class="sub">Плашка рядом с ником в профиле и комментариях. Пустое поле — снять звание.</p>
       <label for="tnick">Ник или ID</label>
       <input id="tnick" placeholder="ladygagaholic или 7">
@@ -150,7 +152,7 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
     </div>
 
     <div class="card">
-      <h2>📣 Рассылка</h2>
+      <h2><span class="ic">SEND</span> Рассылка</h2>
       <p class="sub">Уйдёт всем, кто когда-либо запускал бота.</p>
       <label for="txt">Текст</label>
       <textarea id="txt" placeholder="Привет, скучаешь? 🐞&#10;Новая серия — «Камило». Заходи:&#10;https://tikki-trikki.ru"></textarea>
