@@ -33,6 +33,13 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
 .item div{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .item small{color:var(--dim);display:block;font-size:.72rem}
 .item button{margin:0;padding:6px 10px;font-size:.78rem;background:transparent;border:1px solid var(--red);color:var(--red)}
+.avline{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.avline img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:1px solid var(--line)}
+.avinfo{flex:1;min-width:0;font-size:.86rem}
+.avinfo small{display:block;color:var(--dim);font-size:.72rem}
+.avline button{margin:0;padding:6px 10px;border-radius:8px;font-size:.76rem;font-weight:700;cursor:pointer}
+.avline .ok{background:var(--red);border:1px solid var(--red);color:#fff}
+.avline .no{background:transparent;border:1px solid var(--line);color:var(--dim)}
 .hint{color:var(--dim);font-size:.75rem;margin-top:6px}
 </style></head><body><div class="wrap">
 <h1><img src="${WELCOME_IMG}" alt=""> Админка Тикки</h1>
@@ -54,6 +61,13 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
 <button id="addNew">Добавить в новинки</button>
 <div class="msg" id="msgNew"></div>
 <div class="list" id="listNew"></div>
+</div>
+
+<div class="card">
+<h2>🖼 Предложенные аватарки</h2>
+<div class="hint">Одобренные сразу появятся в выборе аватарок у всех.</div>
+<div class="list" id="listAvatars"></div>
+<div class="msg" id="msgAv"></div>
 </div>
 
 <div class="card">
@@ -134,6 +148,30 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
   }).catch(function(){});
  }
 
+ function loadAvatars(){
+  if(!k())return;
+  fetch(FN+"?avatars=1&key="+encodeURIComponent(k())).then(function(r){return r.json()}).then(function(j){
+   var box=document.getElementById("listAvatars");
+   if(!j||!j.ok||!j.items.length){box.innerHTML='<div class="hint">Новых предложений нет</div>';return}
+   box.innerHTML=j.items.map(function(it){
+    return '<div class="avline"><img src="img/proposals/'+esc(it.file)+'" alt="">'+
+      '<div class="avinfo">#'+it.id+(it.nick?' · '+esc(it.nick):'')+'<small>'+esc(it.date)+'</small></div>'+
+      '<button data-act="approve" data-id="'+it.id+'" class="ok">Добавить</button>'+
+      '<button data-act="reject" data-id="'+it.id+'" class="no">Нет</button></div>'}).join("");
+   box.querySelectorAll("button[data-act]").forEach(function(b){
+    b.onclick=function(){ actAvatar(b.getAttribute("data-id"), b.getAttribute("data-act")); }});
+  }).catch(function(){});
+ }
+ function actAvatar(id,what){
+  say("msgAv","Сохраняю…");
+  fetch(FN+"?avatar_act=1",{method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({key:k(),id:id,what:what})}).then(function(r){return r.json()})
+  .then(function(j){
+   if(j&&j.ok){ say("msgAv", what==="approve" ? ("Добавлена как av-"+j.n) : "Отклонена","ok"); loadAvatars(); }
+   else say("msgAv","Ошибка: "+((j&&j.error)||"?"),"err");
+  }).catch(function(){say("msgAv","Сайт не ответил","err")});
+ }
+
  document.getElementById("setTitle").onclick=function(){
   var nick=document.getElementById("tnick").value.trim(),
       ttl=document.getElementById("ttl").value.trim();
@@ -165,8 +203,8 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
  };
 
  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
- key.addEventListener("change",function(){loadNews();loadUsers();});
- if(k()){loadNews();loadUsers();}
+ key.addEventListener("change",function(){loadNews();loadUsers();loadAvatars();});
+ if(k()){loadNews();loadUsers();loadAvatars();}
 })();
 </script></body></html>`;
 
@@ -421,6 +459,18 @@ async function handle(req, res) {
     if (!to) return res.status(200).json({ ok: false, error: "Некуда отправлять" });
     const r = await tg("sendMessage", { chat_id: to, text, disable_web_page_preview: true });
     return res.status(200).json({ ok: !!(r && r.ok) });
+  }
+
+  if (q.avatars) {
+    if (!BROADCAST_KEY || q.key !== BROADCAST_KEY) return res.status(403).json({ ok: false, error: "Неверный ключ" });
+    const r = await apiCall({ action: "avatars_list", sig: sig("avatars_list") });
+    return res.status(200).json(r || { ok: false, error: "Сервер не ответил" });
+  }
+
+  if (q.avatar_act) {
+    if (!adminOk) return res.status(403).json({ ok: false, error: "Неверный ключ" });
+    const r = await apiCall({ action: "avatars_act", id: String(body.id || ""), what: String(body.what || ""), sig: sig("avatars_act") });
+    return res.status(200).json(r || { ok: false, error: "Сервер не ответил" });
   }
 
   if (q.users) {
