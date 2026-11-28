@@ -9,96 +9,188 @@ const WELCOME_IMG = SITE + "/img/tikki.jpg";
 
 /* ================= админ-страница (рассылка + новинки) ================= */
 const PAGE = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Тикки — админка</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Админка Тикки</title>
 <style>
-:root{--bg:#12060f;--card:#1e0c19;--line:#3a1a30;--text:#f7ecf3;--dim:#a98b9e;--red:#ff2e63}
+:root{--bgimg:url('${SITE}/img/admin-bg.jpg');--bg:#0b0409;--card:rgba(28,12,24,.72);--card2:rgba(38,16,32,.72);--line:rgba(255,120,160,.16);--text:#f9eff5;--dim:#b79aa9;--red:#ff2e63;--gold:#ffbe55}
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(900px 500px at 20% -10%,#3a0b22,transparent),var(--bg);color:var(--text);font:16px/1.5 Nunito,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:26px 16px;display:flex;justify-content:center}
-.wrap{width:100%;max-width:680px}
-h1{font-size:1.35rem;margin:0 0 16px;display:flex;align-items:center;gap:10px}
-h1 img{width:38px;height:38px;border-radius:50%;box-shadow:0 0 18px rgba(255,46,99,.6)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
-h2{font-size:1rem;margin:0 0 12px;color:var(--red)}
-label{display:block;font-size:.78rem;color:var(--dim);margin:12px 0 5px}
+body{margin:0;min-height:100vh;color:var(--text);font:16px/1.55 Nunito,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  background:var(--bg);position:relative;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:-8%;z-index:-2;background:var(--bgimg) center 40%/cover no-repeat;
+  filter:blur(var(--bgblur,10px)) saturate(1.25) brightness(.62);transform:scale(1.06);opacity:.72}
+body::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(900px 600px at 12% -8%,rgba(255,46,99,.26),transparent 60%),
+    radial-gradient(800px 520px at 100% 4%,rgba(140,60,255,.22),transparent 62%),
+    radial-gradient(700px 500px at 50% 118%,rgba(255,120,60,.14),transparent 60%),
+    linear-gradient(180deg,rgba(9,4,8,.55),rgba(9,4,8,.8) 55%,rgba(9,4,8,.92))}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 60px}
+.top{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.top img{width:52px;height:52px;border-radius:50%;box-shadow:0 0 22px rgba(255,46,99,.55);border:2px solid rgba(255,46,99,.5)}
+.top h1{margin:0;font:800 1.25rem/1.2 Unbounded,system-ui,sans-serif}
+.top small{display:block;color:var(--dim);font-size:.78rem;margin-top:3px;font-weight:600}
+.chip{margin-left:auto;padding:6px 12px;border-radius:99px;font-size:.72rem;font-weight:800;letter-spacing:.4px;text-transform:uppercase;
+  color:#7ef0b0;background:rgba(40,220,130,.12);border:1px solid rgba(40,220,130,.4)}
+.chip.bad{color:#ff8fa6;background:rgba(255,46,99,.12);border-color:rgba(255,46,99,.45)}
+.keybar{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:rgba(20,8,16,.7);
+  border:1px solid var(--line);margin-bottom:18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.keybar label{font-size:.75rem;color:var(--dim);white-space:nowrap}
+.bgbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;background:rgba(20,8,16,.7);
+  border:1px solid var(--line);margin-bottom:18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.bgbar-t{font-size:.75rem;color:var(--dim);font-weight:700;margin-right:2px}
+.bgsw{width:54px;height:36px;padding:0;border-radius:9px;border:2px solid transparent;background-size:cover;background-position:center;
+  cursor:pointer;opacity:.65;transition:.18s;flex:none}
+.bgsw:hover{opacity:1;transform:translateY(-2px)}
+.bgsw.on{border-color:var(--red);opacity:1;box-shadow:0 0 14px rgba(255,46,99,.55)}
+.keybar input{flex:1;min-width:0}
+.grid{display:grid;gap:16px}
+@media(min-width:900px){.grid.two{grid-template-columns:1fr 1fr}}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:20px;padding:18px;
+  backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);
+  box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06)}
+.card h2{margin:0 0 4px;font:800 1rem Nunito,system-ui,sans-serif;display:flex;align-items:center;gap:8px}
+.card .sub{color:var(--dim);font-size:.78rem;margin:0 0 14px}
+label{display:block;font-size:.75rem;color:var(--dim);margin:12px 0 6px;font-weight:700}
 label:first-of-type{margin-top:0}
-input,textarea{width:100%;padding:11px 13px;border-radius:11px;border:1px solid var(--line);background:#150910;color:var(--text);font:inherit}
-textarea{min-height:130px;resize:vertical}
+input,textarea{width:100%;padding:11px 13px;border-radius:12px;border:1px solid var(--line);background:#150912;color:var(--text);font:inherit}
+textarea{min-height:120px;resize:vertical}
 input:focus,textarea:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 3px rgba(255,46,99,.16)}
-button{padding:12px 16px;border-radius:11px;border:0;background:var(--red);color:#fff;font:800 .95rem Nunito,system-ui,sans-serif;cursor:pointer;margin-top:12px}
+button{padding:11px 16px;border-radius:12px;border:0;background:var(--red);color:#fff;font:800 .92rem Nunito,system-ui,sans-serif;cursor:pointer;transition:.18s}
+button:hover{filter:brightness(1.08)}
 button.ghost{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:700}
-.msg{font-size:.88rem;min-height:18px;margin-top:10px}
-.msg.ok{color:#5ee39a}.msg.err{color:#ff7089}
-.list{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
-.item{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line);font-size:.88rem}
-.item div{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.item small{color:var(--dim);display:block;font-size:.72rem}
-.item button{margin:0;padding:6px 10px;font-size:.78rem;background:transparent;border:1px solid var(--red);color:var(--red)}
-.avline{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
-.avline img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:1px solid var(--line)}
-.avinfo{flex:1;min-width:0;font-size:.86rem}
-.avinfo small{display:block;color:var(--dim);font-size:.72rem}
-.avline button{margin:0;padding:6px 10px;border-radius:8px;font-size:.76rem;font-weight:700;cursor:pointer}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.row button{flex:1;min-width:140px}
+.msg{min-height:18px;font-size:.84rem;margin-top:10px;color:var(--red)}
+.msg.ok{color:#6ee7a0}
+.list{margin-top:14px}
+.item,.avline{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px dashed rgba(58,26,48,.8);font-size:.86rem}
+.item:last-child,.avline:last-child{border-bottom:0}
+.item div,.avinfo{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item small,.avinfo small{display:block;color:var(--dim);font-size:.72rem;font-weight:600}
+.item button,.avline button{margin:0;padding:7px 11px;font-size:.76rem;border-radius:9px}
+.item button,.avline .no{background:transparent;border:1px solid var(--line);color:var(--dim)}
+.item button:hover{border-color:var(--red);color:var(--red)}
+.avline img{width:46px;height:46px;border-radius:50%;object-fit:cover;border:1px solid var(--line);background:#150912;flex:none}
 .avline .ok{background:var(--red);border:1px solid var(--red);color:#fff}
-.avline .no{background:transparent;border:1px solid var(--line);color:var(--dim)}
-.hint{color:var(--dim);font-size:.75rem;margin-top:6px}
-</style></head><body><div class="wrap">
-<h1><img src="${WELCOME_IMG}" alt=""> Админка Тикки</h1>
+.avline .no:hover{border-color:var(--red);color:var(--red)}
+.hint{color:var(--dim);font-size:.75rem;margin-top:8px}
+.title-chip{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:.66rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.3px;color:var(--gold);background:rgba(255,190,85,.14);border:1px solid rgba(255,190,85,.45)}
+</style></head><body>
+<div class="wrap">
 
-<div class="card">
-<label for="key">Ключ (BROADCAST_KEY)</label>
-<input id="key" type="password" placeholder="тот, что в Vercel" autocomplete="off">
-<div class="hint">Сохраняется в этом браузере.</div>
-</div>
+  <div class="top">
+    <img src="${WELCOME_IMG}" alt="">
+    <div>
+      <h1>Админка Тикки</h1>
+      <small>новинки · звания · аватарки · рассылка</small>
+    </div>
+    <span class="chip" id="state">ключ не введён</span>
+  </div>
 
-<div class="card">
-<h2>🆕 Новинки для кнопки «Что нового»</h2>
-<label for="nl">Подпись (например «7 сезон · 7 серия»)</label>
-<input id="nl" placeholder="7 сезон · 7 серия">
-<label for="nt">Название серии</label>
-<input id="nt" placeholder="Камило">
-<label for="nu">Ссылка</label>
-<input id="nu" placeholder="https://tikki-trikki.ru/#play/s7/7">
-<button id="addNew">Добавить в новинки</button>
-<div class="msg" id="msgNew"></div>
-<div class="list" id="listNew"></div>
-</div>
+  <div class="keybar">
+    <label for="key">Ключ</label>
+    <input id="key" type="password" placeholder="BROADCAST_KEY из Vercel" autocomplete="off">
+    <button class="ghost" type="button" id="saveKey">Запомнить</button>
+  </div>
 
-<div class="card">
-<h2>🖼 Предложенные аватарки</h2>
-<div class="hint">Одобренные сразу появятся в выборе аватарок у всех.</div>
-<div class="list" id="listAvatars"></div>
-<div class="msg" id="msgAv"></div>
-</div>
+  <div class="bgbar">
+    <span class="bgbar-t">Фон</span>
+    <button class="bgsw on" data-bg="${SITE}/img/admin-bg.jpg" data-blur="12px" style="background-image:url('${SITE}/img/admin-bg.jpg')" title="Ночной Париж"></button>
+    <button class="bgsw" data-bg="${SITE}/img/bg-duo.jpg" data-blur="7px" style="background-image:url('${SITE}/img/bg-duo.jpg')" title="Крупный план"></button>
+    <button class="bgsw" data-bg="${SITE}/img/bg-portrait.jpg" data-blur="6px" style="background-image:url('${SITE}/img/bg-portrait.jpg')" title="Вертикальный"></button>
+    <button class="bgsw" data-bg="${SITE}/img/bg-day.jpg" data-blur="9px" style="background-image:url('${SITE}/img/bg-day.jpg')" title="Дневной"></button>
+  </div>
 
-<div class="card">
-<h2>★ Звания (благодарности)</h2>
-<label for="tnick">Ник или ID аккаунта</label>
-<input id="tnick" placeholder="ladygagaholic или 7">
-<label for="ttl">Звание</label>
-<input id="ttl" placeholder="Помощь с озвучкой" maxlength="32">
-<button id="setTitle">Выдать звание</button>
-<div class="msg" id="msgTitle"></div>
-<div class="hint">Пустое поле звания — снять. Появится в профиле и в комментариях.</div>
-<div class="list" id="listUsers"></div>
-</div>
+  <div class="grid two">
 
-<div class="card">
-<h2>📣 Рассылка всем</h2>
-<label for="txt">Текст сообщения</label>
-<textarea id="txt" placeholder="Привет, скучаешь? 🐞&#10;Новая серия — «Камило». Заходи:&#10;https://tikki-trikki.ru"></textarea>
-<button id="go">Отправить всем</button>
-<button id="cnt" class="ghost">Сколько подписчиков</button>
-<div class="msg" id="msg"></div>
-</div>
+    <div class="card">
+      <h2>🆕 Новинки</h2>
+      <p class="sub">Появляются в боте по кнопке «Что нового».</p>
+      <label for="nl">Подпись</label>
+      <input id="nl" placeholder="7 сезон · 7 серия">
+      <label for="nt">Название</label>
+      <input id="nt" placeholder="Камило">
+      <label for="nu">Ссылка</label>
+      <input id="nu" placeholder="https://tikki-trikki.ru/#play/s7/7">
+      <div class="row"><button id="addNew">Добавить в новинки</button></div>
+      <div class="msg" id="msgNew"></div>
+      <div class="list" id="listNew"></div>
+    </div>
+
+    <div class="card">
+      <h2>🖼 Предложенные аватарки</h2>
+      <p class="sub">Одобренные сразу появятся в выборе у всех.</p>
+      <div class="list" id="listAvatars"></div>
+      <div class="msg" id="msgAv"></div>
+      <div class="row"><button class="ghost" type="button" id="refreshAv">Обновить список</button></div>
+    </div>
+
+  </div>
+
+  <div class="grid" style="margin-top:16px">
+
+    <div class="card">
+      <h2>★ Звания</h2>
+      <p class="sub">Плашка рядом с ником в профиле и комментариях. Пустое поле — снять звание.</p>
+      <label for="tnick">Ник или ID</label>
+      <input id="tnick" placeholder="ladygagaholic или 7">
+      <label for="ttl">Звание</label>
+      <input id="ttl" placeholder="Помощь с озвучкой" maxlength="32">
+      <div class="row"><button id="setTitle">Выдать звание</button></div>
+      <div class="msg" id="msgTitle"></div>
+      <div class="list" id="listUsers"></div>
+    </div>
+
+    <div class="card">
+      <h2>📣 Рассылка</h2>
+      <p class="sub">Уйдёт всем, кто когда-либо запускал бота.</p>
+      <label for="txt">Текст</label>
+      <textarea id="txt" placeholder="Привет, скучаешь? 🐞&#10;Новая серия — «Камило». Заходи:&#10;https://tikki-trikki.ru"></textarea>
+      <div class="row">
+        <button id="go">Отправить всем</button>
+        <button class="ghost" id="cnt">Сколько подписчиков</button>
+      </div>
+      <div class="msg" id="msg"></div>
+    </div>
+
+  </div>
 </div>
 <script>
 (function(){
- var FN="/api/bot",key=document.getElementById("key");
+ var FN="/api/bot",key=document.getElementById("key"),
+     state=document.getElementById("state");
  try{key.value=localStorage.getItem("tikki_bk")||""}catch(e){}
- key.addEventListener("change",function(){try{localStorage.setItem("tikki_bk",key.value)}catch(e){}});
- function say(id,t,c){var el=document.getElementById(id);el.className="msg "+(c||"");el.textContent=t}
- function k(){return key.value.trim()}
+ function paint(){
+   if(key.value.trim()){state.textContent="ключ сохранён";state.className="chip";}
+   else{state.textContent="ключ не введён";state.className="chip bad";}
+ }
+ paint();
+ (function(){
+   var saved = "";
+   try { saved = localStorage.getItem("tikki_bg") || ""; } catch(e) {}
+   function applyBg(src, blur){
+     document.documentElement.style.setProperty("--bgimg", "url('" + src + "')");
+     if (blur) document.documentElement.style.setProperty("--bgblur", blur);
+     document.querySelectorAll(".bgsw").forEach(function(b){ b.classList.toggle("on", b.dataset.bg === src); });
+   }
+   var savedBlur = ""; try{ savedBlur = localStorage.getItem("tikki_bgblur") || ""; }catch(e){}
+   if (saved) applyBg(saved, savedBlur);
+   document.querySelectorAll(".bgsw").forEach(function(b){
+     b.onclick = function(){ applyBg(b.dataset.bg, b.dataset.blur); try{ localStorage.setItem("tikki_bg", b.dataset.bg); localStorage.setItem("tikki_bgblur", b.dataset.blur || ""); }catch(e){} };
+   });
+ })();
 
+ document.getElementById("saveKey").onclick=function(){
+   try{localStorage.setItem("tikki_bk",key.value.trim())}catch(e){}
+   paint(); loadNews(); loadUsers(); loadAvatars();
+ };
+ key.addEventListener("change",function(){try{localStorage.setItem("tikki_bk",key.value.trim())}catch(e){} paint();});
+ function say(id,t,c){var el=document.getElementById(id);if(!el)return;el.className="msg "+(c||"");el.textContent=t}
+ function k(){return key.value.trim()}
+ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+
+ /* новинки */
  document.getElementById("addNew").onclick=function(){
   var label=document.getElementById("nl").value.trim(),
       title=document.getElementById("nt").value.trim(),
@@ -113,7 +205,7 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
    if(j&&j.ok){say("msgNew","Добавлено ✓","ok");
     document.getElementById("nt").value="";document.getElementById("nu").value="";loadNews()}
    else say("msgNew","Ошибка: "+((j&&j.error)||"?"),"err")})
-  .catch(function(){say("msgNew","Сайт не ответил — проверь account.php","err")});
+  .catch(function(){say("msgNew","Сайт не ответил","err")});
  };
 
  function loadNews(){
@@ -134,32 +226,20 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
   .then(function(j){if(j&&j.ok)loadNews()});
  }
 
- function loadUsers(){
-  if(!k())return;
-  fetch(FN+"?users=1&key="+encodeURIComponent(k())).then(function(r){return r.json()}).then(function(j){
-   var box=document.getElementById("listUsers");
-   if(!j||!j.ok||!j.users.length){box.innerHTML='<div class="hint">Пока нет аккаунтов</div>';return}
-   box.innerHTML=j.users.map(function(u){
-    return '<div class="item"><div>#'+u.id+' '+esc(u.nick)+(u.title?' · '+esc(u.title):'')+
-      '<small>'+(u.tg?'tg '+u.tg:'без Telegram')+' · с '+u.since+'</small></div>'+
-      '<button data-id="'+u.id+'">Выбрать</button></div>'}).join("");
-   box.querySelectorAll("button[data-id]").forEach(function(b){
-    b.onclick=function(){document.getElementById("tnick").value=b.getAttribute("data-id");}});
-  }).catch(function(){});
- }
-
+ /* аватарки */
+ document.getElementById("refreshAv").onclick=loadAvatars;
  function loadAvatars(){
   if(!k())return;
   fetch(FN+"?avatars=1&key="+encodeURIComponent(k())).then(function(r){return r.json()}).then(function(j){
    var box=document.getElementById("listAvatars");
    if(!j||!j.ok||!j.items.length){box.innerHTML='<div class="hint">Новых предложений нет</div>';return}
    box.innerHTML=j.items.map(function(it){
-    return '<div class="avline"><img src="'+SITE+'/img/proposals/'+esc(it.file)+'" alt="">'+
+    return '<div class="avline"><img src="${SITE}/img/proposals/'+esc(it.file)+'" alt="">'+
       '<div class="avinfo">#'+it.id+(it.nick?' · '+esc(it.nick):'')+'<small>'+esc(it.date)+'</small></div>'+
       '<button data-act="approve" data-id="'+it.id+'" class="ok">Добавить</button>'+
       '<button data-act="reject" data-id="'+it.id+'" class="no">Нет</button></div>'}).join("");
    box.querySelectorAll("button[data-act]").forEach(function(b){
-    b.onclick=function(){ actAvatar(b.getAttribute("data-id"), b.getAttribute("data-act")); }});
+    b.onclick=function(){actAvatar(b.getAttribute("data-id"), b.getAttribute("data-act"))}});
   }).catch(function(){});
  }
  function actAvatar(id,what){
@@ -172,20 +252,36 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
   }).catch(function(){say("msgAv","Сайт не ответил","err")});
  }
 
+ /* звания */
+ function loadUsers(){
+  if(!k())return;
+  fetch(FN+"?users=1&key="+encodeURIComponent(k())).then(function(r){return r.json()}).then(function(j){
+   var box=document.getElementById("listUsers");
+   if(!j||!j.ok||!j.users.length){box.innerHTML='<div class="hint">Пока нет аккаунтов</div>';return}
+   box.innerHTML=j.users.map(function(u){
+    return '<div class="item"><div>#'+u.id+' '+esc(u.nick)+(u.title?'<span class="title-chip">'+esc(u.title)+'</span>':'')+
+      '<small>'+(u.tg?'tg '+u.tg:'без Telegram')+' · с '+u.since+'</small></div>'+
+      '<button data-id="'+u.id+'">Выбрать</button></div>'}).join("");
+   box.querySelectorAll("button[data-id]").forEach(function(b){
+    b.onclick=function(){document.getElementById("tnick").value=b.getAttribute("data-id")}});
+  }).catch(function(){});
+ }
+
  document.getElementById("setTitle").onclick=function(){
   var nick=document.getElementById("tnick").value.trim(),
       ttl=document.getElementById("ttl").value.trim();
   if(!k()){say("msgTitle","Введите ключ","err");return}
-  if(!nick){say("msgTitle","Введите ник","err");return}
+  if(!nick){say("msgTitle","Введите ник или ID","err");return}
   say("msgTitle","Сохраняю…");
   fetch(FN+"?title_set=1",{method:"POST",headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({key:k(),nick:/^\d+$/.test(nick)?"":nick,id:/^\d+$/.test(nick)?parseInt(nick,10):0,title:ttl})}).then(function(r){return r.json()})
-  .then(function(j){
+   body:JSON.stringify({key:k(),nick:/^\d+$/.test(nick)?"":nick,id:/^\d+$/.test(nick)?parseInt(nick,10):0,title:ttl})})
+  .then(function(r){return r.json()}).then(function(j){
    if(j&&j.ok) say("msgTitle","Готово: «"+(j.title||"без звания")+"» у "+j.nick,"ok");
-   else say("msgTitle","Ошибка: "+((j&&j.error)||"?"),"err")})
-  .catch(function(){say("msgTitle","Сайт не ответил","err")});
+   else say("msgTitle","Ошибка: "+((j&&j.error)||"?"),"err");
+  }).catch(function(){say("msgTitle","Сайт не ответил","err")});
  };
 
+ /* рассылка */
  document.getElementById("go").onclick=function(){
   var t=document.getElementById("txt").value.trim();
   if(!k()){say("msg","Введите ключ","err");return}
@@ -197,13 +293,10 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
   .then(function(j){if(j&&j.ok)say("msg","Доставлено: "+j.sent+" из "+j.total,"ok");
    else say("msg","Ошибка: "+((j&&j.error)||"?"),"err")});
  };
-
  document.getElementById("cnt").onclick=function(){
   fetch(FN+"?count=1").then(function(r){return r.text()}).then(function(t){say("msg",t,"ok")});
  };
 
- function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
- key.addEventListener("change",function(){loadNews();loadUsers();loadAvatars();});
  if(k()){loadNews();loadUsers();loadAvatars();}
 })();
 </script></body></html>`;
