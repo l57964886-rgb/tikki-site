@@ -178,6 +178,14 @@ button.danger:hover{background:rgba(255,46,99,.14)}
     </div>
 
   </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2><span class="ic">TEST</span> Проверка сервера</h2>
+    <p class="sub">Если что-то не грузится — нажми и покажи мне эту строку.</p>
+    <div class="row"><button class="ghost" type="button" id="dbgGo">Проверить сервер</button></div>
+    <pre id="dbgOut" style="white-space:pre-wrap;word-break:break-word;font-size:.76rem;color:var(--dim);background:rgba(10,4,9,.55);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px;max-height:260px;overflow:auto"></pre>
+  </div>
+
 </div>
 <script>
 (function(){
@@ -187,6 +195,16 @@ button.danger:hover{background:rgba(255,46,99,.14)}
 
  var TOK="";
  try{ TOK = new URLSearchParams(location.search).get("t") || localStorage.getItem("tikki_tok") || ""; }catch(e){}
+ document.getElementById("dbgGo").onclick=function(){
+  var out=document.getElementById("dbgOut");
+  out.textContent="Запрашиваю…";
+  var url = FN+"?users=1&key="+encodeURIComponent(key.value.trim()||"");
+  fetch(url).then(function(r){
+    return r.text().then(function(t){ return "HTTP "+r.status+"\n"+t.slice(0,900); });
+  }).then(function(t){ out.textContent=t; })
+   .catch(function(e){ out.textContent="СЕТЬ: "+e.message; });
+ };
+
  if(TOK){ try{ localStorage.setItem("tikki_tok", TOK); }catch(e){} }
  if(TOK){
    var _f = window.fetch;
