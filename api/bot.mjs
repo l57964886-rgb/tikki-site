@@ -205,8 +205,24 @@ button.danger:hover{background:rgba(255,46,99,.14)}
  })();
 
  document.getElementById("saveKey").onclick=function(){
-   try{localStorage.setItem("tikki_bk",key.value.trim())}catch(e){}
-   paint(); loadNews(); loadUsers(); loadAvatars();
+   var val = key.value.trim();
+   try{localStorage.setItem("tikki_bk",val)}catch(e){}
+   paint();
+   if(!val){ state.textContent="ключ пустой"; state.className="chip bad"; return; }
+   state.textContent="проверяю ключ…"; state.className="chip";
+   fetch(FN+"?users=1&key="+encodeURIComponent(val))
+     .then(function(r){ return r.json().then(function(j){ return {code:r.status, j:j}; }); })
+     .then(function(res){
+       if(res.j && res.j.ok){
+         state.textContent="ключ верный ✓"; state.className="chip";
+         loadNews(); loadUsers(); loadAvatars();
+       } else if(res.code===403){
+         state.textContent="ключ неверный"; state.className="chip bad";
+       } else {
+         state.textContent="сервер: "+((res.j&&res.j.error)||res.code); state.className="chip bad";
+       }
+     })
+     .catch(function(){ state.textContent="сеть не отвечает"; state.className="chip bad"; });
  };
  key.addEventListener("change",function(){try{localStorage.setItem("tikki_bk",key.value.trim())}catch(e){} paint();});
  function say(id,t,c){var el=document.getElementById(id);if(!el)return;el.className="msg "+(c||"");el.textContent=t}
@@ -628,7 +644,7 @@ async function handle(req, res) {
     return res.status(200).send(
       `Вебхук: ${url}\n` +
       `TG_TOKEN: ${tokInfo}\n` +
-      `BROADCAST_KEY: ${BROADCAST_KEY ? "задан" : "НЕ ЗАДАН"}\n` +
+      `BROADCAST_KEY: ${BROADCAST_KEY ? `задан, ${BROADCAST_KEY.length} символов, начало ${BROADCAST_KEY.slice(0,3)}…` : "НЕ ЗАДАН"}\n` +
       `Админка: https://${host}/api/bot?page=admin\n` +
       `getMe: ${JSON.stringify(me)}\n` +
       `setWebhook: ${JSON.stringify(hook)}\n` +
@@ -712,6 +728,13 @@ async function handle(req, res) {
     if (!text) return res.status(400).json({ ok: false, error: "Пустой текст" });
     return res.status(200).json(await broadcast(text.slice(0, 4000)));
   }
+  if (q.keycheck) {
+    const cand = String(q.keycheck);
+    const ok = !!BROADCAST_KEY && cand === BROADCAST_KEY;
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    return res.status(200).send(ok ? "СОВПАДАЕТ" : "не совпадает (длина ввода " + cand.length + ", ключа " + BROADCAST_KEY.length + ")");
+  }
+
   if (q.count) {
     const ids = await subsList();
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
