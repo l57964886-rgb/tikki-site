@@ -184,7 +184,22 @@ button.danger:hover{background:rgba(255,46,99,.14)}
  var FN="/api/bot",key=document.getElementById("key"),
      state=document.getElementById("state");
  try{key.value=localStorage.getItem("tikki_bk")||""}catch(e){}
+
+ var TOK="";
+ try{ TOK = new URLSearchParams(location.search).get("t") || localStorage.getItem("tikki_tok") || ""; }catch(e){}
+ if(TOK){ try{ localStorage.setItem("tikki_tok", TOK); }catch(e){} }
+ if(TOK){
+   var _f = window.fetch;
+   window.fetch = function(u, o){
+     if(typeof u === "string" && u.indexOf("/api/bot") === 0){
+       u += (u.indexOf("?")>=0?"&":"?") + "t=" + encodeURIComponent(TOK);
+     }
+     return _f(u, o);
+   };
+ }
+
  function paint(){
+   if(TOK){state.textContent="доступ по ссылке ✓";state.className="chip";return;}
    if(key.value.trim()){state.textContent="ключ сохранён";state.className="chip";}
    else{state.textContent="ключ не введён";state.className="chip bad";}
  }
@@ -409,7 +424,10 @@ button.danger:hover{background:rgba(255,46,99,.14)}
   fetch(FN+"?count=1").then(function(r){return r.text()}).then(function(t){say("msg",t,"ok")});
  };
 
- if(k()){loadNews();loadUsers();loadAvatars();}
+ if(TOK){
+   var kb=document.querySelector(".keybar"); if(kb) kb.hidden=true;
+   loadNews(); loadUsers(); loadAvatars();
+ } else if(k()){ loadNews(); loadUsers(); loadAvatars(); }
 })();
 </script></body></html>`;
 
@@ -654,8 +672,15 @@ async function handle(req, res) {
     );
   }
 
-  /* ---- админские действия (по ключу) ---- */
-  const adminOk = BROADCAST_KEY && body.key === BROADCAST_KEY;
+  /* ---- доступ в админку: по ключу или по токену из бота ---- */
+  let tokenOk = false;
+  if (body.t || q.t) {
+    const cand = String(body.t || q.t || "");
+    const r = await apiCall({ action: "admintok_ok", token: cand });
+    tokenOk = !!(r && r.ok);
+  }
+
+  const adminOk = tokenOk || (BROADCAST_KEY && body.key === BROADCAST_KEY);
 
   if (q.notify) {
     const expect = createHmac("sha256", TOKEN).update("notify").digest("hex");
@@ -668,7 +693,7 @@ async function handle(req, res) {
   }
 
   if (q.avatars) {
-    if (!BROADCAST_KEY || q.key !== BROADCAST_KEY) return res.status(403).json({ ok: false, error: "Неверный ключ" });
+    if (!tokenOk && (!BROADCAST_KEY || q.key !== BROADCAST_KEY)) return res.status(403).json({ ok: false, error: "Неверный ключ" });
     const r = await apiCall({ action: "avatars_list", sig: sig("avatars_list") });
     return res.status(200).json(r || { ok: false, error: "Сервер не ответил" });
   }
@@ -692,7 +717,7 @@ async function handle(req, res) {
   }
 
   if (q.users) {
-    if (!BROADCAST_KEY || q.key !== BROADCAST_KEY) return res.status(403).json({ ok: false, error: "Неверный ключ" });
+    if (!tokenOk && (!BROADCAST_KEY || q.key !== BROADCAST_KEY)) return res.status(403).json({ ok: false, error: "Неверный ключ" });
     const r = await apiCall({ action: "users_list", sig: sig("users_list") });
     return res.status(200).json(r || { ok: false, error: "Сервер не ответил" });
   }
@@ -719,7 +744,7 @@ async function handle(req, res) {
     return res.status(200).json(r || { ok: false, error: "Сервер не ответил" });
   }
   if (q.news_list) {
-    if (!BROADCAST_KEY || q.key !== BROADCAST_KEY) return res.status(403).json({ ok: false, error: "Неверный ключ" });
+    if (!tokenOk && (!BROADCAST_KEY || q.key !== BROADCAST_KEY)) return res.status(403).json({ ok: false, error: "Неверный ключ" });
     return res.status(200).json({ ok: true, items: await newsList() });
   }
   if (q.send) {
@@ -791,6 +816,28 @@ async function handle(req, res) {
         });
     await remember(chat, sent);
     await flushLogs(chat);
+    return res.status(200).send("ok");
+  }
+
+  if (text === "/admin") {
+    if (!ADMIN_CHAT || String(chat) !== String(ADMIN_CHAT)) {
+      const r0 = await tg("sendMessage", { chat_id: chat, text: "Это команда владельца." });
+      await remember(chat, r0);
+      return res.status(200).send("ok");
+    }
+    const t = await apiCall({ action: "admintok_new", sig: sig("admintok_new") });
+    if (t && t.ok && t.token) {
+      const link = `https://${req.headers.host}/api/bot?page=admin&t=${t.token}`;
+      const r = await tg("sendMessage", {
+        chat_id: chat,
+        text: "Ссылка в админку (работает 7 дней):\n" + link,
+        reply_markup: { inline_keyboard: [[{ text: "Открыть админку", url: link }]] },
+      });
+      await remember(chat, r);
+    } else {
+      const r = await tg("sendMessage", { chat_id: chat, text: "Не получилось выдать доступ: " + JSON.stringify(t) });
+      await remember(chat, r);
+    }
     return res.status(200).send("ok");
   }
 
