@@ -105,14 +105,14 @@ button.danger:hover{background:rgba(255,46,99,.14)}
     <img src="${WELCOME_IMG}" alt="">
     <div>
       <h1>Админка Тикки</h1>
-      <small>новинки · звания · аватарки · рассылка · сборка 40</small>
+      <small>новинки · звания · аватарки · рассылка · сборка 41</small>
     </div>
     <span class="chip" id="state">ключ не введён</span>
   </div>
 
   <div class="keybar">
     <label for="code">Код из бота</label>
-    <input id="code" inputmode="numeric" placeholder="6 цифр из Telegram" autocomplete="off" maxlength="6">
+    <input id="code" placeholder="код из бота" autocomplete="off" maxlength="64">
     <button type="button" id="codeGo">Войти</button>
     <button class="ghost" type="button" id="saveKey" title="Вход по старому ключу">Ключ</button>
   </div>
@@ -247,9 +247,12 @@ button.danger:hover{background:rgba(255,46,99,.14)}
  })();
 
  document.getElementById("codeGo").onclick=function(){
+   var btn = this;
    var c = (document.getElementById("code").value || "").trim();
    if(!c){ state.textContent="введите код из бота"; state.className="chip bad"; return; }
+   btn.disabled = true; btn.textContent = "Проверяю…";
    state.textContent="проверяю код…"; state.className="chip";
+   setTimeout(function(){ btn.disabled = false; btn.textContent = "Войти"; }, 4000);
    fetch(FN+"?users=1&t="+encodeURIComponent(c))
      .then(function(r){ return r.json().then(function(j){ return {code:r.status, j:j}; }); })
      .then(function(res){
@@ -721,7 +724,7 @@ async function handle(req, res) {
       `getMe: ${JSON.stringify(me)}\n` +
       `setWebhook: ${JSON.stringify(hook)}\n` +
       `setMyCommands: ${JSON.stringify(cmds)}\n` +
-      `BUILD: bot-40\n` +
+      `BUILD: bot-41\n` +
       `getWebhookInfo: ${JSON.stringify(info)}\n`
     );
   }
