@@ -105,7 +105,7 @@ button.danger:hover{background:rgba(255,46,99,.14)}
     <img src="${WELCOME_IMG}" alt="">
     <div>
       <h1>Админка Тикки</h1>
-      <small>новинки · звания · аватарки · рассылка · сборка 41</small>
+      <small>новинки · звания · аватарки · рассылка · сборка 43</small>
     </div>
     <span class="chip" id="state">ключ не введён</span>
   </div>
@@ -204,6 +204,8 @@ button.danger:hover{background:rgba(255,46,99,.14)}
  try {
  try{key.value=localStorage.getItem("tikki_bk")||""}catch(e){}
 
+ var URLK="";
+ try{ URLK = new URLSearchParams(location.search).get("k") || ""; }catch(e){}
  var TOK="";
  try{ TOK = new URLSearchParams(location.search).get("t") || localStorage.getItem("tikki_tok") || ""; }catch(e){}
  document.getElementById("dbgGo").onclick=function(){
@@ -224,6 +226,11 @@ button.danger:hover{background:rgba(255,46,99,.14)}
    }
    return _f(u, o);
  };
+
+ if(URLK){
+   try{ localStorage.setItem("tikki_bk", URLK); }catch(e){}
+   key.value = URLK;
+ }
 
  function paint(){
    if(TOK){state.textContent="доступ по ссылке ✓";state.className="chip";return;}
@@ -437,11 +444,20 @@ button.danger:hover{background:rgba(255,46,99,.14)}
   }
  }
  function loadUsers(){
-  if(!k())return;
-  fetch(FN+"?users=1&key="+encodeURIComponent(k())).then(function(r){return r.json()}).then(function(j){
-   USERS = (j && j.ok && j.users) ? j.users : [];
-   paintUsers();
-  }).catch(function(){});
+   if(!k())return;
+   fetch(FN+"?users=1&key="+encodeURIComponent(k())).then(function(r){return r.json()}).then(function(j){
+    if(!j || !j.ok){
+      var box=document.getElementById("listUsers");
+      if(box){ box.hidden=false; box.innerHTML='<div class="hint">Нет доступа: ' + ((j&&j.error)||'проверьте ключ') + '</div>'; }
+      var n=document.getElementById("usersN"); if(n) n.textContent="";
+      USERS=[]; return;
+    }
+    USERS = Array.isArray(j.users) ? j.users : [];
+    paintUsers();
+   }).catch(function(){
+     var box=document.getElementById("listUsers");
+     if(box){ box.hidden=false; box.innerHTML='<div class="hint">Сеть не отвечает</div>'; }
+   });
  }
 
  document.getElementById("setTitle").onclick=function(){
@@ -724,7 +740,7 @@ async function handle(req, res) {
       `getMe: ${JSON.stringify(me)}\n` +
       `setWebhook: ${JSON.stringify(hook)}\n` +
       `setMyCommands: ${JSON.stringify(cmds)}\n` +
-      `BUILD: bot-41\n` +
+      `BUILD: bot-43\n` +
       `getWebhookInfo: ${JSON.stringify(info)}\n`
     );
   }
@@ -835,6 +851,20 @@ async function handle(req, res) {
       const oldIds = await hello(chat, cb.from && cb.from.username);
       for (const id of oldIds) await tg("deleteMessage", { chat_id: chat, message_id: id });
       if (cb.data === "new") await sendNew(chat);
+      else if (String(cb.data).indexOf("av:") === 0) {
+        const parts = String(cb.data).split(":");
+        const what = parts[1], id = parts[2];
+        const r = await apiCall({ action: "avatars_act", id: id, what: what, sig: sig("avatars_act") });
+        const txt = (r && r.ok)
+          ? (what === "approve" ? "✅ Добавлена как av-" + r.n : "❌ Отклонена")
+          : "Ошибка: " + ((r && r.error) || "?");
+        try {
+          await tg("editMessageCaption", {
+            chat_id: chat, message_id: cb.message.message_id,
+            caption: (cb.message.caption || "") + "\n\n" + txt,
+          });
+        } catch (e) { await tg("sendMessage", { chat_id: chat, text: txt }); }
+      }
       else if (cb.data === "back") await sendPhotoOr(chat, WELCOME_IMG, welcome(cb.from && cb.from.first_name || "друг"), mainKeyboard);
       await flushLogs(chat);
     }
@@ -884,10 +914,11 @@ async function handle(req, res) {
     }
     const t = await apiCall({ action: "admintok_new", sig: sig("admintok_new") });
     if (t && t.ok && t.token) {
-      const link = `https://${req.headers.host}/api/bot?page=admin`;
+      const base = `https://${req.headers.host}/api/bot?page=admin`;
+      const link = BROADCAST_KEY ? base + "&k=" + encodeURIComponent(BROADCAST_KEY) : base + "&t=" + t.token;
       const r = await tg("sendMessage", {
         chat_id: chat,
-        text: "Код для входа в админку: " + t.token + "\nОн работает 30 минут.\n\nАдминка: " + link,
+        text: "Ссылка в админку (уже с доступом, ничего вводить не надо):\n" + link + "\n\nЕсли спросит код — вот он: " + t.token + " (живёт 30 минут)",
         reply_markup: { inline_keyboard: [[{ text: "Открыть админку", url: link }]] },
       });
       await remember(chat, r);
@@ -895,6 +926,35 @@ async function handle(req, res) {
       const r = await tg("sendMessage", { chat_id: chat, text: "Не получилось выдать доступ: " + JSON.stringify(t) });
       await remember(chat, r);
     }
+    return res.status(200).send("ok");
+  }
+
+  if (text === "/pending") {
+    if (!ADMIN_CHAT || String(chat) !== String(ADMIN_CHAT)) { const r0 = await tg("sendMessage", { chat_id: chat, text: "Это команда владельца." }); await remember(chat, r0); return res.status(200).send("ok"); }
+    const j = await apiCall({ action: "avatars_list", sig: sig("avatars_list") });
+    const list = (j && j.ok && Array.isArray(j.items)) ? j.items : [];
+    if (!list.length) { const r0 = await tg("sendMessage", { chat_id: chat, text: "Новых предложений нет." }); await remember(chat, r0); return res.status(200).send("ok"); }
+    for (const it of list.slice(0, 8)) {
+      const cap = "Аватарка #" + it.id + (it.nick ? " · " + it.nick : "") + "\n" + it.date;
+      const r = await tg("sendPhoto", {
+        chat_id: chat, photo: SITE + "/img/proposals/" + it.file, caption: cap,
+        reply_markup: { inline_keyboard: [[
+          { text: "✅ Добавить", callback_data: "av:approve:" + it.id },
+          { text: "❌ Нет", callback_data: "av:reject:" + it.id },
+        ]] },
+      });
+      if (!(r && r.ok)) await tg("sendMessage", { chat_id: chat, text: cap + "\n(файл: " + it.file + ")" });
+    }
+    return res.status(200).send("ok");
+  }
+
+  if (text === "/accounts") {
+    if (!ADMIN_CHAT || String(chat) !== String(ADMIN_CHAT)) { const r0 = await tg("sendMessage", { chat_id: chat, text: "Это команда владельца." }); await remember(chat, r0); return res.status(200).send("ok"); }
+    const j = await apiCall({ action: "users_list", sig: sig("users_list") });
+    const list = (j && j.ok && Array.isArray(j.users)) ? j.users : [];
+    const lines = list.slice(0, 25).map(u => "#" + u.id + " " + u.nick + (u.title ? " ★" : "") + (u.hidden ? " (скрыт)" : "") + (u.tg ? "" : " · без tg"));
+    const r = await tg("sendMessage", { chat_id: chat, text: "Аккаунтов: " + list.length + "\n\n" + lines.join("\n") });
+    await remember(chat, r);
     return res.status(200).send("ok");
   }
 
