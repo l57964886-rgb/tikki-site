@@ -79,6 +79,20 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
 .hint{color:var(--dim);font-size:.75rem;margin-top:8px}
 .ic{display:inline-block;padding:2px 7px;border-radius:7px;font:800 .62rem/1.4 Nunito,system-ui,sans-serif;
   letter-spacing:.6px;color:var(--red);background:rgba(255,46,99,.12);border:1px solid rgba(255,46,99,.35)}
+.urow{cursor:pointer}
+.urow:hover{background:rgba(255,46,99,.07);border-radius:10px}
+.ucard{position:fixed;inset:0;z-index:600;display:grid;place-items:center;padding:16px;background:rgba(6,2,5,.72);backdrop-filter:blur(6px)}
+.ucard-box{position:relative;width:100%;max-width:380px;padding:20px;border-radius:20px;background:var(--card2);
+  border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.ucard-x{position:absolute;top:10px;right:12px;border:0;background:none;color:var(--dim);font-size:1.1rem;cursor:pointer}
+.ucard-top{display:flex;gap:14px;align-items:center;margin-bottom:14px}
+.ucard-top img{width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid var(--line);flex:none;background:#150912}
+.ucard-nick{font:800 1.1rem Unbounded,system-ui,sans-serif}
+.ucard-sub{font-size:.76rem;color:var(--dim);margin:3px 0 6px}
+.ucard-about{font-size:.9rem;line-height:1.5;color:var(--text);border-top:1px solid var(--line);padding-top:12px;overflow-wrap:anywhere}
+.ucard-about i{color:var(--dim)}
+button.danger{background:transparent;border:1px solid var(--red);color:var(--red);font-weight:800}
+button.danger:hover{background:rgba(255,46,99,.14)}
 .hide-chip{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:.66rem;font-weight:800;
   text-transform:uppercase;letter-spacing:.3px;color:#9fb0c9;background:rgba(120,150,200,.14);border:1px solid rgba(120,150,200,.4)}
 .hiddenuser{opacity:.62}
@@ -217,6 +231,42 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
   .catch(function(){say("msgNew","Сайт не ответил","err")});
  };
 
+ function showUser(idx){
+  var u = USERS[idx]; if(!u) return;
+  var old = document.getElementById("ucard"); if(old) old.remove();
+  var box = document.createElement("div");
+  box.id = "ucard"; box.className = "ucard";
+  box.innerHTML =
+    '<div class="ucard-box">'+
+      '<button class="ucard-x" type="button">✕</button>'+
+      '<div class="ucard-top">'+
+        '<img src="'+SITE+'/img/avatars/av-'+('0'+(u.avatar||1)).slice(-2)+'.png" alt="" onerror="this.style.display=\'none\'">'+
+        '<div><div class="ucard-nick">'+esc(u.nick)+'</div>'+
+        '<div class="ucard-sub">ID #'+u.id+' · с '+esc(u.since)+(u.tg?' · tg '+esc(u.tg):' · без Telegram')+'</div>'+
+        (u.title?'<span class="title-chip">'+esc(u.title)+'</span>':'')+
+        (u.hidden?'<span class="hide-chip">скрыт</span>':'')+'</div>'+
+      '</div>'+
+      '<div class="ucard-about">'+(u.about?esc(u.about):'<i>Описание не заполнено</i>')+'</div>'+
+      '<div class="row" style="margin-top:16px">'+
+        '<button class="ghost" type="button" id="ucardClose">Закрыть</button>'+
+        '<button class="danger" type="button" id="ucardDel">Удалить аккаунт</button>'+
+      '</div>'+
+    '</div>';
+  document.body.appendChild(box);
+  box.querySelector(".ucard-x").onclick = function(){ box.remove(); };
+  box.querySelector("#ucardClose").onclick = function(){ box.remove(); };
+  box.onclick = function(e){ if(e.target === box) box.remove(); };
+  box.querySelector("#ucardDel").onclick = function(){
+    if(!confirm("Удалить аккаунт «"+u.nick+"»? Комментарии останутся, профиль и избранное исчезнут.")) return;
+    fetch(FN+"?user_delete=1",{method:"POST",headers:{"Content-Type":"application/json"},
+     body:JSON.stringify({key:k(),id:u.id})}).then(function(r){return r.json()})
+    .then(function(j){
+      if(j&&j.ok){ box.remove(); say("msgTitle","Аккаунт «"+j.nick+"» удалён","ok"); loadUsers(); }
+      else say("msgTitle","Ошибка: "+((j&&j.error)||"?"),"err");
+    }).catch(function(){ say("msgTitle","Сайт не ответил","err"); });
+  };
+ }
+
  function setVisible(id, hidden){
   if(!k()){say("msgTitle","Введите ключ","err");return}
   fetch(FN+"?user_visibility=1",{method:"POST",headers:{"Content-Type":"application/json"},
@@ -285,7 +335,7 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
   if(!USERS.length){box.innerHTML='<div class="hint">Пока нет аккаунтов</div>';return}
   var list = USERS_ALL ? USERS : USERS.slice(0,8);
   box.innerHTML=list.map(function(u){
-    return '<div class="item'+(u.hidden?' hiddenuser':'')+'"><div>#'+u.id+' '+esc(u.nick)+
+    return '<div class="item urow" data-uid="'+u.id+'" data-i="'+USERS.indexOf(u)+'"><div>#'+u.id+' '+esc(u.nick)+
       (u.hidden?'<span class="hide-chip">скрыт</span>':'')+
       (u.title?'<span class="title-chip">'+esc(u.title)+'</span>':'')+
       '<small>'+(u.tg?'tg '+u.tg:'без Telegram')+' · с '+u.since+'</small></div>'+
@@ -294,7 +344,9 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tex
    box.querySelectorAll("button[data-id]").forEach(function(b){
     b.onclick=function(){document.getElementById("tnick").value=b.getAttribute("data-id")}});
    box.querySelectorAll("button[data-vis]").forEach(function(b){
-    b.onclick=function(){ setVisible(b.getAttribute("data-uid"), b.getAttribute("data-vis")); }});
+    b.onclick=function(ev){ ev.stopPropagation(); setVisible(b.getAttribute("data-uid"), b.getAttribute("data-vis")); }});
+   box.querySelectorAll(".urow").forEach(function(r){
+    r.onclick=function(ev){ if(ev.target.closest("button")) return; showUser(parseInt(r.getAttribute("data-i"),10)); }});
   if(!USERS_ALL && USERS.length>8){
     var more=document.createElement("div");
     more.className="hint";
@@ -607,6 +659,12 @@ async function handle(req, res) {
   if (q.avatar_act) {
     if (!adminOk) return res.status(403).json({ ok: false, error: "Неверный ключ" });
     const r = await apiCall({ action: "avatars_act", id: String(body.id || ""), what: String(body.what || ""), sig: sig("avatars_act") });
+    return res.status(200).json(r || { ok: false, error: "Сервер не ответил" });
+  }
+
+  if (q.user_delete) {
+    if (!adminOk) return res.status(403).json({ ok: false, error: "Неверный ключ" });
+    const r = await apiCall({ action: "user_delete", id: String(body.id || ""), sig: sig("user_delete") });
     return res.status(200).json(r || { ok: false, error: "Сервер не ответил" });
   }
 
