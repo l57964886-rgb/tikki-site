@@ -105,7 +105,7 @@ button.danger:hover{background:rgba(255,46,99,.14)}
     <img src="${WELCOME_IMG}" alt="">
     <div>
       <h1>Админка Тикки</h1>
-      <small>новинки · звания · аватарки · рассылка · сборка 43</small>
+      <small>новинки · звания · аватарки · рассылка · сборка 44</small>
     </div>
     <span class="chip" id="state">ключ не введён</span>
   </div>
@@ -260,9 +260,28 @@ button.danger:hover{background:rgba(255,46,99,.14)}
    btn.disabled = true; btn.textContent = "Проверяю…";
    state.textContent="проверяю код…"; state.className="chip";
    setTimeout(function(){ btn.disabled = false; btn.textContent = "Войти"; }, 4000);
+   function tryKey(ok){
+     if(ok) return;
+     // вторым шагом пробуем как ключ
+     fetch(FN+"?users=1&key="+encodeURIComponent(c))
+       .then(function(r){ return r.json(); })
+       .then(function(j2){
+         if(j2 && j2.ok){
+           try{ localStorage.setItem("tikki_bk", c); }catch(e){}
+           key.value = c;
+           state.textContent="доступ открыт ✓"; state.className="chip";
+           var kb2=document.querySelector(".keybar"); if(kb2) kb2.hidden=true;
+           loadNews(); loadUsers(); loadAvatars();
+         } else {
+           state.textContent="код/ключ не подошёл"; state.className="chip bad";
+         }
+       }).catch(function(){ state.textContent="сеть не отвечает"; state.className="chip bad"; });
+   }
+
    fetch(FN+"?users=1&t="+encodeURIComponent(c))
      .then(function(r){ return r.json().then(function(j){ return {code:r.status, j:j}; }); })
      .then(function(res){
+       if(!(res.j && res.j.ok)){ tryKey(false); return; }
        if(res.j && res.j.ok){
          TOK = c;
          try{ localStorage.setItem("tikki_tok", c); }catch(e){}
@@ -740,7 +759,7 @@ async function handle(req, res) {
       `getMe: ${JSON.stringify(me)}\n` +
       `setWebhook: ${JSON.stringify(hook)}\n` +
       `setMyCommands: ${JSON.stringify(cmds)}\n` +
-      `BUILD: bot-43\n` +
+      `BUILD: bot-44\n` +
       `getWebhookInfo: ${JSON.stringify(info)}\n`
     );
   }
@@ -918,7 +937,7 @@ async function handle(req, res) {
       const link = BROADCAST_KEY ? base + "&k=" + encodeURIComponent(BROADCAST_KEY) : base + "&t=" + t.token;
       const r = await tg("sendMessage", {
         chat_id: chat,
-        text: "Ссылка в админку (уже с доступом, ничего вводить не надо):\n" + link + "\n\nЕсли спросит код — вот он: " + t.token + " (живёт 30 минут)",
+        text: "Ссылка в админку (уже с доступом):\n" + link + "\n\nЕсли в админке просит ключ — вот он:\n" + (BROADCAST_KEY || t.token) + "\n\nВставь его в поле «Код из бота» и нажми «Войти».",
         reply_markup: { inline_keyboard: [[{ text: "Открыть админку", url: link }]] },
       });
       await remember(chat, r);
@@ -1000,3 +1019,4 @@ export default async function handler(req, res) {
 
 // больше времени на ответ (Vercel Hobby разрешает до 60 с)
 export const config = { maxDuration: 30 };
+
