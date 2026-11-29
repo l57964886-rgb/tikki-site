@@ -191,6 +191,16 @@ button.danger:hover{background:rgba(255,46,99,.14)}
 (function(){
  var FN="/api/bot",key=document.getElementById("key"),
      state=document.getElementById("state");
+ // показываем любую ошибку скрипта прямо на странице
+ function trap(t){
+   try{
+     var pre = document.getElementById("dbgOut");
+     if(!pre){ pre=document.createElement("pre"); pre.id="dbgOut"; pre.style.cssText="position:fixed;left:10px;right:10px;bottom:10px;z-index:9999;background:#2a0510;color:#ff9db0;border:1px solid #ff2e63;border-radius:12px;padding:12px;white-space:pre-wrap;font-size:12px;max-height:50vh;overflow:auto"; document.body.appendChild(pre); }
+     pre.textContent = "JS ОШИБКА:\n" + t;
+   }catch(e){}
+ }
+ window.onerror = function(m, src, line){ trap(m + " (строка " + line + ")"); };
+ try {
  try{key.value=localStorage.getItem("tikki_bk")||""}catch(e){}
 
  var TOK="";
@@ -446,6 +456,7 @@ button.danger:hover{background:rgba(255,46,99,.14)}
    var kb=document.querySelector(".keybar"); if(kb) kb.hidden=true;
    loadNews(); loadUsers(); loadAvatars();
  } else if(k()){ loadNews(); loadUsers(); loadAvatars(); }
+ } catch(err){ trap(String(err && err.stack || err)); }
 })();
 </script></body></html>`;
 
