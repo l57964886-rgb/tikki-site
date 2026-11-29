@@ -105,7 +105,7 @@ button.danger:hover{background:rgba(255,46,99,.14)}
     <img src="${WELCOME_IMG}" alt="">
     <div>
       <h1>Админка Тикки</h1>
-      <small>новинки · звания · аватарки · рассылка</small>
+      <small>новинки · звания · аватарки · рассылка · сборка 40</small>
     </div>
     <span class="chip" id="state">ключ не введён</span>
   </div>
@@ -702,7 +702,7 @@ async function handle(req, res) {
       `getMe: ${JSON.stringify(me)}\n` +
       `setWebhook: ${JSON.stringify(hook)}\n` +
       `setMyCommands: ${JSON.stringify(cmds)}\n` +
-      `BUILD: bot-12\n` +
+      `BUILD: bot-40\n` +
       `getWebhookInfo: ${JSON.stringify(info)}\n`
     );
   }
@@ -918,4 +918,3 @@ export default async function handler(req, res) {
 
 // больше времени на ответ (Vercel Hobby разрешает до 60 с)
 export const config = { maxDuration: 30 };
-
