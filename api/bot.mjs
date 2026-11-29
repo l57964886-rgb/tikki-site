@@ -637,6 +637,12 @@ async function handle(req, res) {
     if (j && j.ok && j.tables) {
       for (const [k, v] of Object.entries(j.tables)) out += `${k}: ${v}\n`;
       if (j.tables.users_test) out += `\nusers_test: ${j.tables.users_test}\n`;
+      const u = await apiCall({ action: "users_list", sig: sig("users_list") });
+      if (u && u.ok && Array.isArray(u.users)) {
+        out += `users_list: ${u.users.length} шт., первый: ${u.users[0] ? u.users[0].nick : "нет"}\n`;
+      } else {
+        out += `users_list: ОШИБКА ${JSON.stringify(u)}\n`;
+      }
     } else {
       out += "Ошибка: " + JSON.stringify(j) + "\n";
     }
