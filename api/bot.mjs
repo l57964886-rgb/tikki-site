@@ -111,9 +111,10 @@ button.danger:hover{background:rgba(255,46,99,.14)}
   </div>
 
   <div class="keybar">
-    <label for="key">Ключ</label>
-    <input id="key" type="password" placeholder="BROADCAST_KEY из Vercel" autocomplete="off">
-    <button class="ghost" type="button" id="saveKey">Запомнить</button>
+    <label for="code">Код из бота</label>
+    <input id="code" inputmode="numeric" placeholder="6 цифр из Telegram" autocomplete="off" maxlength="6">
+    <button type="button" id="codeGo">Войти</button>
+    <button class="ghost" type="button" id="saveKey" title="Вход по старому ключу">Ключ</button>
   </div>
 
   <div class="bgbar">
@@ -216,15 +217,13 @@ button.danger:hover{background:rgba(255,46,99,.14)}
  };
 
  if(TOK){ try{ localStorage.setItem("tikki_tok", TOK); }catch(e){} }
- if(TOK){
-   var _f = window.fetch;
-   window.fetch = function(u, o){
-     if(typeof u === "string" && u.indexOf("/api/bot") === 0){
-       u += (u.indexOf("?")>=0?"&":"?") + "t=" + encodeURIComponent(TOK);
-     }
-     return _f(u, o);
-   };
- }
+ var _f = window.fetch;
+ window.fetch = function(u, o){
+   if(TOK && typeof u === "string" && u.indexOf("/api/bot") === 0){
+     u += (u.indexOf("?")>=0?"&":"?") + "t=" + encodeURIComponent(TOK);
+   }
+   return _f(u, o);
+ };
 
  function paint(){
    if(TOK){state.textContent="доступ по ссылке ✓";state.className="chip";return;}
@@ -246,6 +245,26 @@ button.danger:hover{background:rgba(255,46,99,.14)}
      b.onclick = function(){ applyBg(b.dataset.bg, b.dataset.blur); try{ localStorage.setItem("tikki_bg", b.dataset.bg); localStorage.setItem("tikki_bgblur", b.dataset.blur || ""); }catch(e){} };
    });
  })();
+
+ document.getElementById("codeGo").onclick=function(){
+   var c = (document.getElementById("code").value || "").trim();
+   if(!c){ state.textContent="введите код из бота"; state.className="chip bad"; return; }
+   state.textContent="проверяю код…"; state.className="chip";
+   fetch(FN+"?users=1&t="+encodeURIComponent(c))
+     .then(function(r){ return r.json().then(function(j){ return {code:r.status, j:j}; }); })
+     .then(function(res){
+       if(res.j && res.j.ok){
+         TOK = c;
+         try{ localStorage.setItem("tikki_tok", c); }catch(e){}
+         state.textContent="доступ открыт ✓"; state.className="chip";
+         var kb=document.querySelector(".keybar"); if(kb) kb.hidden=true;
+         loadNews(); loadUsers(); loadAvatars();
+       } else {
+         state.textContent="код не подошёл"; state.className="chip bad";
+       }
+     })
+     .catch(function(){ state.textContent="сеть не отвечает"; state.className="chip bad"; });
+ };
 
  document.getElementById("saveKey").onclick=function(){
    var val = key.value.trim();
@@ -862,10 +881,10 @@ async function handle(req, res) {
     }
     const t = await apiCall({ action: "admintok_new", sig: sig("admintok_new") });
     if (t && t.ok && t.token) {
-      const link = `https://${req.headers.host}/api/bot?page=admin&t=${t.token}`;
+      const link = `https://${req.headers.host}/api/bot?page=admin`;
       const r = await tg("sendMessage", {
         chat_id: chat,
-        text: "Ссылка в админку (работает 7 дней):\n" + link,
+        text: "Код для входа в админку: " + t.token + "\nОн работает 30 минут.\n\nАдминка: " + link,
         reply_markup: { inline_keyboard: [[{ text: "Открыть админку", url: link }]] },
       });
       await remember(chat, r);
