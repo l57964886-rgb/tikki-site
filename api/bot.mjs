@@ -105,7 +105,7 @@ button.danger:hover{background:rgba(255,46,99,.14)}
     <img src="${WELCOME_IMG}" alt="">
     <div>
       <h1>Админка Тикки</h1>
-      <small>новинки · звания · аватарки · рассылка · сборка 44</small>
+      <small>новинки · звания · аватарки · рассылка · сборка 45</small>
     </div>
     <span class="chip" id="state">ключ не введён</span>
   </div>
@@ -115,6 +115,7 @@ button.danger:hover{background:rgba(255,46,99,.14)}
     <input id="code" placeholder="код из бота" autocomplete="off" maxlength="64">
     <button type="button" id="codeGo">Войти</button>
     <button class="ghost" type="button" id="saveKey" title="Вход по старому ключу">Ключ</button>
+    <input id="key" type="hidden" value="">
   </div>
 
   <div class="bgbar">
@@ -195,9 +196,14 @@ button.danger:hover{background:rgba(255,46,99,.14)}
  // показываем любую ошибку скрипта прямо на странице
  function trap(t){
    try{
-     var pre = document.getElementById("dbgOut");
-     if(!pre){ pre=document.createElement("pre"); pre.id="dbgOut"; pre.style.cssText="position:fixed;left:10px;right:10px;bottom:10px;z-index:9999;background:#2a0510;color:#ff9db0;border:1px solid #ff2e63;border-radius:12px;padding:12px;white-space:pre-wrap;font-size:12px;max-height:50vh;overflow:auto"; document.body.appendChild(pre); }
-     pre.textContent = "JS ОШИБКА:\n" + t;
+     var pre = document.getElementById("jserr");
+     if(!pre){
+       pre = document.createElement("div");
+       pre.id = "jserr";
+       pre.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#2a0510;color:#ffb3c2;border:2px solid #ff2e63;border-radius:14px;padding:14px;white-space:pre-wrap;font:12px/1.4 monospace;max-height:60vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.6)";
+       document.body.appendChild(pre);
+     }
+     pre.textContent = "ОШИБКА СКРИПТА (покажи это мне):\n" + t;
    }catch(e){}
  }
  window.onerror = function(m, src, line){ trap(m + " (строка " + line + ")"); };
@@ -759,7 +765,7 @@ async function handle(req, res) {
       `getMe: ${JSON.stringify(me)}\n` +
       `setWebhook: ${JSON.stringify(hook)}\n` +
       `setMyCommands: ${JSON.stringify(cmds)}\n` +
-      `BUILD: bot-44\n` +
+      `BUILD: bot-45\n` +
       `getWebhookInfo: ${JSON.stringify(info)}\n`
     );
   }
@@ -941,6 +947,10 @@ async function handle(req, res) {
         reply_markup: { inline_keyboard: [[{ text: "Открыть админку", url: link }]] },
       });
       await remember(chat, r);
+      if (BROADCAST_KEY) {
+        const r2 = await tg("sendMessage", { chat_id: chat, text: BROADCAST_KEY });
+        await remember(chat, r2);
+      }
     } else {
       const r = await tg("sendMessage", { chat_id: chat, text: "Не получилось выдать доступ: " + JSON.stringify(t) });
       await remember(chat, r);
@@ -1019,4 +1029,3 @@ export default async function handler(req, res) {
 
 // больше времени на ответ (Vercel Hobby разрешает до 60 с)
 export const config = { maxDuration: 30 };
-
