@@ -602,6 +602,7 @@ async function handle(req, res) {
     let out = "Диагностика\n\n";
     if (j && j.ok && j.tables) {
       for (const [k, v] of Object.entries(j.tables)) out += `${k}: ${v}\n`;
+      if (j.tables.users_test) out += `\nusers_test: ${j.tables.users_test}\n`;
     } else {
       out += "Ошибка: " + JSON.stringify(j) + "\n";
     }
