@@ -912,6 +912,32 @@ async function handle(req, res) {
   if (/^\/start\s+/.test(text)) payload = text.split(/\s+/)[1] || "";
   else if (/^[A-Za-z2-9]{6,8}$/.test(text)) payload = text;
 
+  if (payload && payload.toLowerCase() === "bcast") {
+    // рассылка, подготовленная в веб-админке
+    if (!ADMIN_CHAT || String(chat) !== String(ADMIN_CHAT)) {
+      const r0 = await tg("sendMessage", { chat_id: chat, text: "Это команда владельца." });
+      await remember(chat, r0);
+      return res.status(200).send("ok");
+    }
+    const taken = await apiCall({ action: "bcast_take", sig: sig("bcast_take") });
+    const txt = taken && taken.ok ? String(taken.text || "") : "";
+    if (!txt) {
+      const r0 = await tg("sendMessage", { chat_id: chat, text: "Нет готовой рассылки. Сначала нажми «Отправить всем» в админке." });
+      await remember(chat, r0);
+      return res.status(200).send("ok");
+    }
+    const ids = await subsList();
+    let sent = 0, failed = 0;
+    for (const id of ids) {
+      const r = await tg("sendMessage", { chat_id: id, text: txt, reply_markup: mainKeyboard });
+      if (r && r.ok) sent++; else failed++;
+      await new Promise((res2) => setTimeout(res2, 40));
+    }
+    const r2 = await tg("sendMessage", { chat_id: chat, text: "Рассылка: доставлено " + sent + " из " + ids.length + (failed ? " (ошибок " + failed + ")" : "") });
+    await remember(chat, r2);
+    return res.status(200).send("ok");
+  }
+
   if (payload) {
     const code = payload.toUpperCase();
     const r = await confirmCode(code, String(msg.from.id), (msg.from.username || first || "").slice(0, 64));
@@ -955,6 +981,28 @@ async function handle(req, res) {
       const r = await tg("sendMessage", { chat_id: chat, text: "Не получилось выдать доступ: " + JSON.stringify(t) });
       await remember(chat, r);
     }
+    return res.status(200).send("ok");
+  }
+
+  if (text.indexOf("/send") === 0) {
+    if (!ADMIN_CHAT || String(chat) !== String(ADMIN_CHAT)) {
+      const r0 = await tg("sendMessage", { chat_id: chat, text: "Это команда владельца." });
+      await remember(chat, r0); return res.status(200).send("ok");
+    }
+    const body = text.replace(/^\/send\s*/, "").trim();
+    if (!body) {
+      const r0 = await tg("sendMessage", { chat_id: chat, text: "Напиши так:\n/send Привет! Вышла новая серия — заходи на сайт" });
+      await remember(chat, r0); return res.status(200).send("ok");
+    }
+    const ids = await subsList();
+    let sent = 0, failed = 0;
+    for (const id of ids) {
+      const r = await tg("sendMessage", { chat_id: id, text: body, reply_markup: mainKeyboard });
+      if (r && r.ok) sent++; else failed++;
+      await new Promise((res2) => setTimeout(res2, 40));
+    }
+    const r2 = await tg("sendMessage", { chat_id: chat, text: "Рассылка: доставлено " + sent + " из " + ids.length + (failed ? " (ошибок " + failed + ")" : "") });
+    await remember(chat, r2);
     return res.status(200).send("ok");
   }
 
