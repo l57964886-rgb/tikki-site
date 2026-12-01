@@ -931,18 +931,20 @@ async function handle(req, res) {
       return res.status(200).send("ok");
     }
     const ids = await subsList();
-    let sent = 0, failed = 0;
+    let sent = 0, failed = 0; const reasons = [];
     for (const id of ids) {
       const r = await tg("sendMessage", { chat_id: id, text: txt, reply_markup: mainKeyboard });
       if (r && r.ok) sent++;
       else {
         failed++;
         const d = String((r && r.description) || "");
+        reasons.push((r && r.error_code ? r.error_code + " " : "") + d);
         if (r && r.error_code === 403 || /blocked|not found|deactivated/i.test(d)) await dropSub(id);
       }
       await new Promise((res2) => setTimeout(res2, 40));
     }
-    const r2 = await tg("sendMessage", { chat_id: chat, text: "Рассылка: доставлено " + sent + " из " + ids.length + (failed ? " (ошибок " + failed + ")" : "") });
+    const why = reasons.length ? "\nПричины: " + reasons.slice(0, 3).join("; ") : "";
+    const r2 = await tg("sendMessage", { chat_id: chat, text: "Рассылка: доставлено " + sent + " из " + ids.length + (failed ? " (ошибок " + failed + ")" : "") + why });
     await remember(chat, r2);
     return res.status(200).send("ok");
   }
@@ -1004,18 +1006,20 @@ async function handle(req, res) {
       await remember(chat, r0); return res.status(200).send("ok");
     }
     const ids = await subsList();
-    let sent = 0, failed = 0;
+    let sent = 0, failed = 0; const reasons2 = [];
     for (const id of ids) {
       const r = await tg("sendMessage", { chat_id: id, text: body, reply_markup: mainKeyboard });
       if (r && r.ok) sent++;
       else {
         failed++;
         const d = String((r && r.description) || "");
+        reasons2.push((r && r.error_code ? r.error_code + " " : "") + d);
         if (r && r.error_code === 403 || /blocked|not found|deactivated/i.test(d)) await dropSub(id);
       }
       await new Promise((res2) => setTimeout(res2, 40));
     }
-    const r2 = await tg("sendMessage", { chat_id: chat, text: "Рассылка: доставлено " + sent + " из " + ids.length + (failed ? " (ошибок " + failed + ")" : "") });
+    const why2 = reasons2.length ? "\nПричины: " + reasons2.slice(0, 3).join("; ") : "";
+    const r2 = await tg("sendMessage", { chat_id: chat, text: "Рассылка: доставлено " + sent + " из " + ids.length + (failed ? " (ошибок " + failed + ")" : "") + why2 });
     await remember(chat, r2);
     return res.status(200).send("ok");
   }
