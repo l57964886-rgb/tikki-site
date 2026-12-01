@@ -594,6 +594,10 @@ async function flushLogs(chat) {
 }
 
 /* один вызов к сайту: подписчик + список старых сообщений бота */
+async function dropSub(chat) {
+  await apiCall({ action: "tg_sub_del", chat_id: String(chat), sig: sig("subdel|" + chat) });
+}
+
 async function hello(chat, username) {
   const j = await apiCall({
     action: "tg_hello",
@@ -930,7 +934,12 @@ async function handle(req, res) {
     let sent = 0, failed = 0;
     for (const id of ids) {
       const r = await tg("sendMessage", { chat_id: id, text: txt, reply_markup: mainKeyboard });
-      if (r && r.ok) sent++; else failed++;
+      if (r && r.ok) sent++;
+      else {
+        failed++;
+        const d = String((r && r.description) || "");
+        if (r && r.error_code === 403 || /blocked|not found|deactivated/i.test(d)) await dropSub(id);
+      }
       await new Promise((res2) => setTimeout(res2, 40));
     }
     const r2 = await tg("sendMessage", { chat_id: chat, text: "Рассылка: доставлено " + sent + " из " + ids.length + (failed ? " (ошибок " + failed + ")" : "") });
@@ -998,7 +1007,12 @@ async function handle(req, res) {
     let sent = 0, failed = 0;
     for (const id of ids) {
       const r = await tg("sendMessage", { chat_id: id, text: body, reply_markup: mainKeyboard });
-      if (r && r.ok) sent++; else failed++;
+      if (r && r.ok) sent++;
+      else {
+        failed++;
+        const d = String((r && r.description) || "");
+        if (r && r.error_code === 403 || /blocked|not found|deactivated/i.test(d)) await dropSub(id);
+      }
       await new Promise((res2) => setTimeout(res2, 40));
     }
     const r2 = await tg("sendMessage", { chat_id: chat, text: "Рассылка: доставлено " + sent + " из " + ids.length + (failed ? " (ошибок " + failed + ")" : "") });
