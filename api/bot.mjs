@@ -616,6 +616,9 @@ async function purgeOld(chat) {
 }
 
 /* ================= контент бота ================= */
+const SHARE_TEXT = "Смотри «Леди Баг и Супер-Кот» без рекламы — все сезоны, спецэпизоды и фильм:";
+const SHARE_URL = "https://t.me/share/url?url=" + encodeURIComponent(SITE) + "&text=" + encodeURIComponent(SHARE_TEXT);
+
 const mainKeyboard = {
   inline_keyboard: [
     [{ text: "🆕 Что нового", callback_data: "new" }],
@@ -629,6 +632,7 @@ const mainKeyboard = {
       { text: "Фильм", url: SITE + "/#play/mv/1" },
     ],
     [{ text: "🔑 Войти на сайт", url: SITE + "/#login" }],
+    [{ text: "💌 Рассказать другу", url: SHARE_URL }],
   ],
 };
 
@@ -755,6 +759,7 @@ async function handle(req, res) {
         { command: "start", description: "Главное меню" },
         { command: "new", description: "Что нового на сайте" },
         { command: "site", description: "Ссылка на сайт" },
+        { command: "help", description: "Что умеет бот" },
         { command: "id", description: "Мой chat_id для уведомлений" },
       ],
     });
@@ -1063,13 +1068,25 @@ async function handle(req, res) {
     await sendPhotoOr(chat, WELCOME_IMG, welcome(first), mainKeyboard);
   } else if (text === "/new" || text === "/новое") {
     await sendNew(chat);
+  } else if (text === "/help" || text === "/помощь" || text === "помощь") {
+    const r = await tg("sendMessage", {
+      chat_id: chat,
+      text: "Что я умею:\n\n" +
+        "/start — меню с кнопками\n" +
+        "/new — что нового на сайте\n" +
+        "/site — ссылка на сайт\n" +
+        "/help — эта справка\n\n" +
+        "Вход на сайт: получи код в окне входа и пришли его сюда — войдёшь без пароля.",
+      reply_markup: mainKeyboard,
+    });
+    await remember(chat, r);
   } else if (text === "/site" || text === "сайт" || text.toLowerCase() === "site") {
     const r = await tg("sendMessage", { chat_id: chat, text: `Все серии, спецэпизоды, фильм и 63 чиби — тут:\n${SITE}`, reply_markup: mainKeyboard });
     await remember(chat, r);
   } else {
     const r = await tg("sendMessage", {
       chat_id: chat,
-      text: "Я Тикки. Команды: /start — меню, /new — что нового, /site — ссылка.\nДля входа: получи код на сайте и пришли его сюда.",
+      text: "Я Тикки. Команды: /start — меню, /new — что нового, /site — ссылка, /help — справка.\nДля входа: получи код на сайте и пришли его сюда.",
       reply_markup: mainKeyboard,
     });
     await remember(chat, r);
