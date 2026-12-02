@@ -1059,7 +1059,11 @@ async function handle(req, res) {
   }
 
   if (text === "/id") {
-    const r = await tg("sendMessage", { chat_id: chat, text: "Ваш chat_id: " + chat + "\nВпишите его в Vercel как ADMIN_CHAT_ID — и сюда будут приходить уведомления о комментариях." });
+    const isOwner = ADMIN_CHAT && String(chat) === String(ADMIN_CHAT);
+    const msg = isOwner
+      ? "Ваш chat_id: " + chat + "\n\nЭто ID владельца: он уже вписан в ADMIN_CHAT_ID, сюда приходят уведомления о комментариях."
+      : "Ваш ID: " + chat + "\n\nОн нужен, чтобы бот присылал уведомления о ответах на ваши комментарии. Ничего вводить не надо — просто оставьте этот чат открытым.";
+    const r = await tg("sendMessage", { chat_id: chat, text: msg });
     await remember(chat, r);
     return res.status(200).send("ok");
   }
