@@ -616,6 +616,48 @@ async function purgeOld(chat) {
 }
 
 /* ================= контент бота ================= */
+let EP_CACHE = null;
+async function episodes() {
+  if (EP_CACHE) return EP_CACHE;
+  try {
+    const r = await fetch(SITE + "/episodes.json?ts=" + Date.now());
+    if (r.ok) EP_CACHE = await r.json();
+  } catch (e) {}
+  return EP_CACHE || {};
+}
+
+// клавиатура со списком сезонов
+async function seasonKeyboard() {
+  const ep = await episodes();
+  const order = ["s1","s2","s3","s4","s5","s6","s7","sp","ch","mv","tk"];
+  const rows = [];
+  let row = [];
+  for (const key of order) {
+    const d = ep[key]; if (!d) continue;
+    row.push({ text: d.label || key, callback_data: "sz:" + key });
+    if (row.length === 3) { rows.push(row); row = []; }
+  }
+  if (row.length) rows.push(row);
+  rows.push([{ text: "← В меню", callback_data: "sz:back" }]);
+  return { inline_keyboard: rows };
+}
+
+// клавиатура с сериями выбранного сезона
+async function episodeKeyboard(key) {
+  const ep = await episodes();
+  const d = ep[key];
+  if (!d) return null;
+  const rows = [];
+  let row = [];
+  d.titles.forEach((t, idx) => {
+    row.push({ text: String(idx + 1), callback_data: "ep:" + key + ":" + idx });
+    if (row.length === 5) { rows.push(row); row = []; }
+  });
+  if (row.length) rows.push(row);
+  rows.push([{ text: "← Сезоны", callback_data: "sz:list" }]);
+  return { inline_keyboard: rows };
+}
+
 const SHARE_TEXT = "Смотри «Леди Баг и Супер-Кот» без рекламы — все сезоны, спецэпизоды и фильм:";
 const SHARE_URL = "https://t.me/share/url?url=" + encodeURIComponent(SITE) + "&text=" + encodeURIComponent(SHARE_TEXT);
 
@@ -632,6 +674,7 @@ const mainKeyboard = {
       { text: "Фильм", url: SITE + "/#play/mv/1" },
     ],
     [{ text: "🔑 Войти на сайт", url: SITE + "/#login" }],
+    [{ text: "🎬 Выбрать серию", callback_data: "sz:list" }],
     [{ text: "💌 Рассказать другу", url: SHARE_URL }],
   ],
 };
@@ -884,7 +927,37 @@ async function handle(req, res) {
       pendingIds = [];
       const oldIds = await hello(chat, cb.from && cb.from.username);
       for (const id of oldIds) await tg("deleteMessage", { chat_id: chat, message_id: id });
-      if (cb.data === "new") await sendNew(chat);
+      if (cb.data === "sz:list") {
+        const kb = await seasonKeyboard();
+        const r = await tg("sendMessage", { chat_id: chat, text: "Выбери сезон — покажу серии:", reply_markup: kb });
+        await remember(chat, r);
+      } else if (cb.data === "sz:back") {
+        const r = await tg("sendMessage", { chat_id: chat, text: "Главное меню:", reply_markup: mainKeyboard });
+        await remember(chat, r);
+      } else if (String(cb.data).indexOf("sz:") === 0) {
+        const key = String(cb.data).slice(3);
+        const ep = await episodes();
+        const d = ep[key];
+        if (!d) { const r = await tg("sendMessage", { chat_id: chat, text: "Не нашёл этот сезон." }); await remember(chat, r); }
+        else {
+          const kb = await episodeKeyboard(key);
+          const r = await tg("sendMessage", { chat_id: chat, text: (d.label || key) + " — выбери серию:", reply_markup: kb });
+          await remember(chat, r);
+        }
+      } else if (String(cb.data).indexOf("ep:") === 0) {
+        const parts = String(cb.data).split(":");
+        const key = parts[1], idx = parseInt(parts[2], 10);
+        const ep = await episodes();
+        const d = ep[key];
+        const title = d && d.titles[idx] ? d.titles[idx] : String(idx + 1) + " серия";
+        const link = SITE + "/#play/" + key + "/" + (idx + 1);
+        const r = await tg("sendMessage", {
+          chat_id: chat,
+          text: (d ? (d.label || key) : key) + " · " + (idx + 1) + " серия\n" + title,
+          reply_markup: { inline_keyboard: [[{ text: "▶ Смотреть", url: link }], [{ text: "← Серии", callback_data: "sz:" + key }]] },
+        });
+        await remember(chat, r);
+      } else if (cb.data === "new") await sendNew(chat);
       else if (String(cb.data).indexOf("av:") === 0) {
         const parts = String(cb.data).split(":");
         const what = parts[1], id = parts[2];
