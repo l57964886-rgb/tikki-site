@@ -661,28 +661,110 @@ async function episodeKeyboard(key) {
 const SHARE_TEXT = "Смотри «Леди Баг и Супер-Кот» без рекламы — все сезоны, спецэпизоды и фильм:";
 const SHARE_URL = "https://t.me/share/url?url=" + encodeURIComponent(SITE) + "&text=" + encodeURIComponent(SHARE_TEXT);
 
-const mainKeyboard = {
-  inline_keyboard: [
-    [{ text: "🆕 Что нового", callback_data: "new" }],
-    [{ text: "▶ Смотреть серии", url: SITE }],
-    [
-      { text: "7 сезон", url: SITE + "/#play/s7/1" },
-      { text: "Чиби", url: SITE + "/#play/ch/1" },
-    ],
-    [
-      { text: "Спецэпизоды", url: SITE + "/#play/sp/1" },
-      { text: "Фильм", url: SITE + "/#play/mv/1" },
-    ],
-    [{ text: "🔑 Войти на сайт", url: SITE + "/#login" }],
-    [{ text: "🎬 Выбрать серию", callback_data: "sz:list" }],
-    [{ text: "💌 Рассказать другу", url: SHARE_URL }],
-  ],
+
+/* языки бота: ru / en / uk */
+const L10N = {
+  ru: {
+    new: "🆕 Что нового", watch: "▶ Смотреть серии", s7: "7 сезон", chibi: "Чиби",
+    specials: "Спецэпизоды", movie: "Фильм", login: "🔑 Войти на сайт",
+    pick: "🎬 Выбрать серию", share: "💌 Рассказать другу",
+    hello: "Смотри «Леди Баг и Супер-Кот» без рекламы — все сезоны, спецэпизоды и фильм:",
+    hint: "Кнопки ниже ведут сразу в нужный раздел. А «🆕 Что нового» покажет свежие серии.",
+    pickseason: "Выбери сезон — покажу серии:", main: "Главное меню:",
+    noseason: B("noseason"), pickep: B("pickep"), open: "▶ Смотреть",
+    newtitle: B("newtitle"), nonew: "Пока новинок нет.",
+    logininfo: B("logininfo"),
+    done: B("done"),
+    opensite: "▶ Открыть сайт", owner: B("owner"),
+    sharetext: "Смотри «Леди Баг и Супер-Кот» без рекламы — все сезоны, спецэпизоды и фильм:"
+  },
+  en: {
+    new: "🆕 What's new", watch: "▶ Watch episodes", s7: "Season 7", chibi: "Chibi",
+    specials: "Specials", movie: "Movie", login: "🔑 Sign in to the site",
+    pick: "🎬 Pick an episode", share: "💌 Tell a friend",
+    hello: "Watch Miraculous Ladybug ad-free — all seasons, specials and the movie:",
+    hint: "The buttons below jump straight to a section. And “🆕 What's new” shows fresh episodes.",
+    pickseason: "Pick a season and I'll show the episodes:", main: "Main menu:",
+    noseason: "I couldn't find that season.", pickep: " — pick an episode:", open: "▶ Watch",
+    newtitle: "🆕 What's new on the site", nonew: "Nothing new yet.",
+    logininfo: "Site sign-in: get the code in the login window and send it here — you'll get in without a password.",
+    done: "Done ✨ Head back to the site — you're signed in.",
+    opensite: "▶ Open the site", owner: "That's the owner's command.",
+    sharetext: "Watch Miraculous Ladybug ad-free — all seasons, specials and the movie:"
+  },
+  uk: {
+    new: "🆕 Що нового", watch: "▶ Дивитися серії", s7: "7 сезон", chibi: "Чібі",
+    specials: "Спецепізоди", movie: "Фільм", login: "🔑 Увійти на сайт",
+    pick: "🎬 Обрати серію", share: "💌 Розповісти другу",
+    hello: "Дивіться «Леді Баг і Супер-Кіт» без реклами — усі сезони, спецепізоди та фільм:",
+    hint: "Кнопки нижче ведуть одразу в потрібний розділ. А «🆕 Що нового» покаже свіжі серії.",
+    pickseason: "Обери сезон — покажу серії:", main: "Головне меню:",
+    noseason: "Не знайшов цей сезон.", pickep: " — обери серію:", open: "▶ Дивитися",
+    newtitle: "🆕 Що нового на сайті", nonew: "Поки новинок немає.",
+    logininfo: "Вхід на сайт: отримай код у вікні входу й надішли його сюди — увійдеш без пароля.",
+    done: "Готово ✨ Повертайтеся на сайт — ви вже увійшли в акаунт.",
+    opensite: "▶ Відкрити сайт", owner: "Це команда власника.",
+    sharetext: "Дивіться «Леді Баг і Супер-Кіт» без реклами — усі сезони, спецепізоди та фільм:"
+  }
+};
+let CUR_LANG = "ru";
+/* выбор языка, сделанный вручную (живёт, пока живёт инстанс) */
+const LANG_PICK = new Map();
+
+/* группы языков: кому понятен русский / английский / украинский */
+const LANG_GROUPS = {
+  uk: ["uk"],
+  ru: ["ru","be","kk","ky","uz","tg","tk","az","hy","ka","mo","ab","os","ce","cv","ba","tt","sah","udm","kv","mhr","myv","ceb"],
+  en: []   // всё остальное -> международный английский
 };
 
-const welcome = (first) =>
-  `Привет, ${first}! Я Тикки, квами созидания ✨\n\n` +
-  `Живу на tikki-trikki.ru: там все серии «Леди Баг и Супер-Кот» — 7 сезонов, спецэпизоды, фильм и 63 чиби.\n\n` +
-  `Кнопки ниже ведут сразу в нужный раздел. А «🆕 Что нового» покажет свежие серии.`;
+function langOf(u){
+  var id = u && u.from && u.from.id;
+  if(id && LANG_PICK.has(id)) return LANG_PICK.get(id);
+
+  var c = String((u && u.from && u.from.language_code) || "").toLowerCase();
+  if(!c) return "en";                       // язык не указан -> английский
+
+  for(var k in LANG_GROUPS){
+    if(LANG_GROUPS[k].indexOf(c) !== -1) return k;
+  }
+  if(c.indexOf("uk") === 0) return "uk";
+  if(c.indexOf("be") === 0) return "ru";
+  if(c.indexOf("ru") === 0) return "ru";
+  if(c.indexOf("en") === 0) return "en";
+  return "en";                              // любой кастомный/редкий -> английский
+}
+function B(key){
+  var row = L10N[CUR_LANG] || L10N.ru;
+  return row[key] || L10N.ru[key] || key;
+}
+
+function mainKeyboard(){
+  return {
+  inline_keyboard: [
+    [{ text: B("new"), callback_data: "new" }],
+    [{ text: B("watch"), url: SITE }],
+    [
+      { text: B("s7"), url: SITE + "/#play/s7/1" },
+      { text: B("chibi"), url: SITE + "/#play/ch/1" },
+    ],
+    [
+      { text: B("specials"), url: SITE + "/#play/sp/1" },
+      { text: B("movie"), url: SITE + "/#play/mv/1" },
+    ],
+    [{ text: B("login"), url: SITE + "/#login" }],
+    [{ text: B("pick"), callback_data: "sz:list" }],
+    [{ text: B("share"), url: SHARE_URL }],
+  ],
+  };
+}
+
+const WELCOME = {
+  ru: (f) => `Привет, ${f}! Я Тикки, квами созидания ✨\n\nЖиву на tikki-trikki.ru: там все серии «Леди Баг и Супер-Кот» — 7 сезонов, спецэпизоды, фильм и 63 чиби.\n\nКнопки ниже ведут сразу в нужный раздел. А «🆕 Что нового» покажет свежие серии.`,
+  en: (f) => `Hi ${f}! I'm Tikki, the kwami of creation ✨\n\ntikki-trikki.ru has every Miraculous Ladybug episode — 7 seasons, specials, the movie and 63 chibi shorts.\n\nThe buttons below jump straight to a section. And “🆕 What's new” shows fresh episodes.`,
+  uk: (f) => `Привіт, ${f}! Я Тіккі, квамі створення ✨\n\nЖиву на tikki-trikki.ru: там усі серії «Леді Баг і Супер-Кіт» — 7 сезонів, спецепізоди, фільм і 63 чібі.\n\nКнопки нижче ведуть одразу в потрібний розділ. А «🆕 Що нового» покаже свіжі серії.`
+};
+const welcome = (first) => (WELCOME[CUR_LANG] || WELCOME.ru)(first);
 
 async function sendPhotoOr(chat, photo, caption, keyboard) {
   const params = { chat_id: chat, photo, caption: (caption || "").slice(0, 1024) };
@@ -713,7 +795,7 @@ async function sendNew(chat) {
     rows.push([{ text: "⬅ Назад", callback_data: "back" }]);
     const top = items[0];
     const cover = thumbFor(top && top.url);
-    await sendPhotoOr(chat, cover, "🆕 Что нового на сайте", null);
+    await sendPhotoOr(chat, cover, B("newtitle"), null);
     const r = await tg("sendMessage", { chat_id: chat, text: lines.join("\n"), reply_markup: { inline_keyboard: rows } });
     await remember(chat, r);
     return;
@@ -723,7 +805,7 @@ async function sendNew(chat) {
   const res = await fetch(SITE + "/new.json?t=" + Date.now()).catch(() => null);
   const data = res && res.ok ? await res.json().catch(() => null) : null;
   if (!data || !Array.isArray(data.items) || !data.items.length) {
-    const r = await tg("sendMessage", { chat_id: chat, text: "Пока новинок нет. Добавь их в админке: " + SITE, reply_markup: mainKeyboard });
+    const r = await tg("sendMessage", { chat_id: chat, text: B("nonew") + " " + SITE, reply_markup: mainKeyboard() });
     await remember(chat, r);
     return;
   }
@@ -744,7 +826,7 @@ async function broadcast(text) {
   const ids = await subsList();
   let sent = 0, failed = 0;
   for (const id of ids) {
-    const r = await tg("sendMessage", { chat_id: id, text, reply_markup: mainKeyboard });
+    const r = await tg("sendMessage", { chat_id: id, text, reply_markup: mainKeyboard() });
     if (r && r.ok) { sent++; pendingIds = []; await remember(id, r); await flushLogs(id); } else failed++;
     await new Promise((res) => setTimeout(res, 40));
   }
@@ -755,6 +837,8 @@ async function broadcast(text) {
 async function handle(req, res) {
   const q = req.query || {};
   const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body || "{}"); } catch (e) { return {}; } })() : req.body || {};
+
+  try{ CUR_LANG = langOf(body); }catch(e){}
 
   if (q.page === "broadcast" || q.page === "admin") {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -804,6 +888,7 @@ async function handle(req, res) {
         { command: "site", description: "Ссылка на сайт" },
         { command: "help", description: "Что умеет бот" },
         { command: "id", description: "Мой chat_id для уведомлений" },
+        { command: "lang", description: "Сменить язык / Change language" },
       ],
     });
     const info = await tg("getWebhookInfo");
@@ -927,21 +1012,38 @@ async function handle(req, res) {
       pendingIds = [];
       const oldIds = await hello(chat, cb.from && cb.from.username);
       for (const id of oldIds) await tg("deleteMessage", { chat_id: chat, message_id: id });
-      if (cb.data === "sz:list") {
+      if (String(cb.data).indexOf("lang:") === 0) {
+      const pick = String(cb.data).split(":")[1];
+      if (L10N[pick]) {
+        const from = update.callback_query && update.callback_query.from;
+        if (from && from.id) LANG_PICK.set(from.id, pick);
+        CUR_LANG = pick;
+        await tg("answerCallbackQuery", { callback_query_id: cb.id });
+        await tg("editMessageText", {
+          chat_id: chat,
+          message_id: update.callback_query.message.message_id,
+          text: B("hello"),
+          reply_markup: mainKeyboard()
+        });
+        return res.status(200).send("ok");
+      }
+    }
+
+if (cb.data === "sz:list") {
         const kb = await seasonKeyboard();
-        const r = await tg("sendMessage", { chat_id: chat, text: "Выбери сезон — покажу серии:", reply_markup: kb });
+        const r = await tg("sendMessage", { chat_id: chat, text: B("pickseason"), reply_markup: kb });
         await remember(chat, r);
       } else if (cb.data === "sz:back") {
-        const r = await tg("sendMessage", { chat_id: chat, text: "Главное меню:", reply_markup: mainKeyboard });
+        const r = await tg("sendMessage", { chat_id: chat, text: B("main"), reply_markup: mainKeyboard() });
         await remember(chat, r);
       } else if (String(cb.data).indexOf("sz:") === 0) {
         const key = String(cb.data).slice(3);
         const ep = await episodes();
         const d = ep[key];
-        if (!d) { const r = await tg("sendMessage", { chat_id: chat, text: "Не нашёл этот сезон." }); await remember(chat, r); }
+        if (!d) { const r = await tg("sendMessage", { chat_id: chat, text: B("noseason") }); await remember(chat, r); }
         else {
           const kb = await episodeKeyboard(key);
-          const r = await tg("sendMessage", { chat_id: chat, text: (d.label || key) + " — выбери серию:", reply_markup: kb });
+          const r = await tg("sendMessage", { chat_id: chat, text: (d.label || key) + B("pickep"), reply_markup: kb });
           await remember(chat, r);
         }
       } else if (String(cb.data).indexOf("ep:") === 0) {
@@ -954,7 +1056,7 @@ async function handle(req, res) {
         const r = await tg("sendMessage", {
           chat_id: chat,
           text: (d ? (d.label || key) : key) + " · " + (idx + 1) + " серия\n" + title,
-          reply_markup: { inline_keyboard: [[{ text: "▶ Смотреть", url: link }], [{ text: "← Серии", callback_data: "sz:" + key }]] },
+          reply_markup: { inline_keyboard: [[{ text: B("open"), url: link }], [{ text: "← Серии", callback_data: "sz:" + key }]] },
         });
         await remember(chat, r);
       } else if (cb.data === "new") await sendNew(chat);
@@ -972,7 +1074,7 @@ async function handle(req, res) {
           });
         } catch (e) { await tg("sendMessage", { chat_id: chat, text: txt }); }
       }
-      else if (cb.data === "back") await sendPhotoOr(chat, WELCOME_IMG, welcome(cb.from && cb.from.first_name || "друг"), mainKeyboard);
+      else if (cb.data === "back") await sendPhotoOr(chat, WELCOME_IMG, welcome(cb.from && cb.from.first_name || "друг"), mainKeyboard());
       await flushLogs(chat);
     }
     return res.status(200).send("ok");
@@ -997,7 +1099,7 @@ async function handle(req, res) {
   if (payload && payload.toLowerCase() === "bcast") {
     // рассылка, подготовленная в веб-админке
     if (!ADMIN_CHAT || String(chat) !== String(ADMIN_CHAT)) {
-      const r0 = await tg("sendMessage", { chat_id: chat, text: "Это команда владельца." });
+      const r0 = await tg("sendMessage", { chat_id: chat, text: B("owner") });
       await remember(chat, r0);
       return res.status(200).send("ok");
     }
@@ -1011,7 +1113,7 @@ async function handle(req, res) {
     const ids = await subsList();
     let sent = 0, failed = 0; const reasons = [];
     for (const id of ids) {
-      const r = await tg("sendMessage", { chat_id: id, text: txt, reply_markup: mainKeyboard });
+      const r = await tg("sendMessage", { chat_id: id, text: txt, reply_markup: mainKeyboard() });
       if (r && r.ok) sent++;
       else {
         failed++;
@@ -1033,13 +1135,13 @@ async function handle(req, res) {
     const sent = r && r.ok
       ? await tg("sendMessage", {
           chat_id: chat,
-          text: "Готово ✨ Возвращайтесь на сайт — вы уже вошли в аккаунт.",
-          reply_markup: { inline_keyboard: [[{ text: "▶ Открыть сайт", url: SITE }]] },
+          text: B("done"),
+          reply_markup: { inline_keyboard: [[{ text: B("opensite"), url: SITE }]] },
         })
       : await tg("sendMessage", {
           chat_id: chat,
           text: "Не получилось: код не найден или истёк (он живёт 15 минут).\nНажмите «🔑 Войти на сайт» и получите новый.",
-          reply_markup: mainKeyboard,
+          reply_markup: mainKeyboard(),
         });
     await remember(chat, sent);
     await flushLogs(chat);
@@ -1048,7 +1150,7 @@ async function handle(req, res) {
 
   if (text === "/admin") {
     if (!ADMIN_CHAT || String(chat) !== String(ADMIN_CHAT)) {
-      const r0 = await tg("sendMessage", { chat_id: chat, text: "Это команда владельца." });
+      const r0 = await tg("sendMessage", { chat_id: chat, text: B("owner") });
       await remember(chat, r0);
       return res.status(200).send("ok");
     }
@@ -1075,7 +1177,7 @@ async function handle(req, res) {
 
   if (text.indexOf("/send") === 0) {
     if (!ADMIN_CHAT || String(chat) !== String(ADMIN_CHAT)) {
-      const r0 = await tg("sendMessage", { chat_id: chat, text: "Это команда владельца." });
+      const r0 = await tg("sendMessage", { chat_id: chat, text: B("owner") });
       await remember(chat, r0); return res.status(200).send("ok");
     }
     const body = text.replace(/^\/send\s*/, "").trim();
@@ -1086,7 +1188,7 @@ async function handle(req, res) {
     const ids = await subsList();
     let sent = 0, failed = 0; const reasons2 = [];
     for (const id of ids) {
-      const r = await tg("sendMessage", { chat_id: id, text: body, reply_markup: mainKeyboard });
+      const r = await tg("sendMessage", { chat_id: id, text: body, reply_markup: mainKeyboard() });
       if (r && r.ok) sent++;
       else {
         failed++;
@@ -1103,7 +1205,7 @@ async function handle(req, res) {
   }
 
   if (text === "/pending") {
-    if (!ADMIN_CHAT || String(chat) !== String(ADMIN_CHAT)) { const r0 = await tg("sendMessage", { chat_id: chat, text: "Это команда владельца." }); await remember(chat, r0); return res.status(200).send("ok"); }
+    if (!ADMIN_CHAT || String(chat) !== String(ADMIN_CHAT)) { const r0 = await tg("sendMessage", { chat_id: chat, text: B("owner") }); await remember(chat, r0); return res.status(200).send("ok"); }
     const j = await apiCall({ action: "avatars_list", sig: sig("avatars_list") });
     const list = (j && j.ok && Array.isArray(j.items)) ? j.items : [];
     if (!list.length) { const r0 = await tg("sendMessage", { chat_id: chat, text: "Новых предложений нет." }); await remember(chat, r0); return res.status(200).send("ok"); }
@@ -1122,7 +1224,7 @@ async function handle(req, res) {
   }
 
   if (text === "/accounts") {
-    if (!ADMIN_CHAT || String(chat) !== String(ADMIN_CHAT)) { const r0 = await tg("sendMessage", { chat_id: chat, text: "Это команда владельца." }); await remember(chat, r0); return res.status(200).send("ok"); }
+    if (!ADMIN_CHAT || String(chat) !== String(ADMIN_CHAT)) { const r0 = await tg("sendMessage", { chat_id: chat, text: B("owner") }); await remember(chat, r0); return res.status(200).send("ok"); }
     const j = await apiCall({ action: "users_list", sig: sig("users_list") });
     const list = (j && j.ok && Array.isArray(j.users)) ? j.users : [];
     const lines = list.slice(0, 25).map(u => "#" + u.id + " " + u.nick + (u.title ? " ★" : "") + (u.hidden ? " (скрыт)" : "") + (u.tg ? "" : " · без tg"));
@@ -1141,8 +1243,22 @@ async function handle(req, res) {
     return res.status(200).send("ok");
   }
 
+  if (text === "/lang" || text === "язык" || text === "language") {
+    const r = await tg("sendMessage", {
+      chat_id: chat,
+      text: "Язык бота / Bot language / Мова бота:",
+      reply_markup: { inline_keyboard: [[
+        { text: "Русский", callback_data: "lang:ru" },
+        { text: "English", callback_data: "lang:en" },
+        { text: "Українська", callback_data: "lang:uk" }
+      ]] }
+    });
+    await remember(chat, r);
+    return res.status(200).send("ok");
+  }
+
   if (text === "/start" || text === "start" || text === "") {
-    await sendPhotoOr(chat, WELCOME_IMG, welcome(first), mainKeyboard);
+    await sendPhotoOr(chat, WELCOME_IMG, welcome(first), mainKeyboard());
   } else if (text === "/new" || text === "/новое") {
     await sendNew(chat);
   } else if (text === "/help" || text === "/помощь" || text === "помощь") {
@@ -1153,18 +1269,18 @@ async function handle(req, res) {
         "/new — что нового на сайте\n" +
         "/site — ссылка на сайт\n" +
         "/help — эта справка\n\n" +
-        "Вход на сайт: получи код в окне входа и пришли его сюда — войдёшь без пароля.",
-      reply_markup: mainKeyboard,
+        B("logininfo"),
+      reply_markup: mainKeyboard(),
     });
     await remember(chat, r);
   } else if (text === "/site" || text === "сайт" || text.toLowerCase() === "site") {
-    const r = await tg("sendMessage", { chat_id: chat, text: `Все серии, спецэпизоды, фильм и 63 чиби — тут:\n${SITE}`, reply_markup: mainKeyboard });
+    const r = await tg("sendMessage", { chat_id: chat, text: `Все серии, спецэпизоды, фильм и 63 чиби — тут:\n${SITE}`, reply_markup: mainKeyboard() });
     await remember(chat, r);
   } else {
     const r = await tg("sendMessage", {
       chat_id: chat,
       text: "Я Тикки. Команды: /start — меню, /new — что нового, /site — ссылка, /help — справка.\nДля входа: получи код на сайте и пришли его сюда.",
-      reply_markup: mainKeyboard,
+      reply_markup: mainKeyboard(),
     });
     await remember(chat, r);
   }
@@ -1189,3 +1305,4 @@ export default async function handler(req, res) {
 
 // больше времени на ответ (Vercel Hobby разрешает до 60 с)
 export const config = { maxDuration: 30 };
+
