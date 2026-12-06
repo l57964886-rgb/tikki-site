@@ -714,15 +714,17 @@ const LANG_PICK = new Map();
 /* группы языков: кому понятен русский / английский / украинский */
 const LANG_GROUPS = {
   uk: ["uk"],
-  ru: ["ru","be","kk","ky","uz","tg","tk","az","hy","ka","mo","ab","os","ce","cv","ba","tt","sah","udm","kv","mhr","myv","ceb"],
+  ru: ["ru","be","kk","ky","uz","tg","tk","az","hy","ka","mo","ab","os","ce","cv","ba","tt","sah","udm","kv","mhr","myv"],
   en: []   // всё остальное -> международный английский
 };
 
 function langOf(u){
-  var id = u && u.from && u.from.id;
+  // у обновления язык лежит либо в message.from, либо в callback_query.from
+  var f = (u && ((u.message && u.message.from) || (u.callback_query && u.callback_query.from))) || null;
+  var id = f && f.id;
   if(id && LANG_PICK.has(id)) return LANG_PICK.get(id);
 
-  var c = String((u && u.from && u.from.language_code) || "").toLowerCase();
+  var c = String((f && f.language_code) || "").toLowerCase();
   if(!c) return "en";                       // язык не указан -> английский
 
   for(var k in LANG_GROUPS){
@@ -1015,13 +1017,13 @@ async function handle(req, res) {
       if (String(cb.data).indexOf("lang:") === 0) {
       const pick = String(cb.data).split(":")[1];
       if (L10N[pick]) {
-        const from = update.callback_query && update.callback_query.from;
+        const from = cb.from || null;
         if (from && from.id) LANG_PICK.set(from.id, pick);
         CUR_LANG = pick;
         await tg("answerCallbackQuery", { callback_query_id: cb.id });
         await tg("editMessageText", {
           chat_id: chat,
-          message_id: update.callback_query.message.message_id,
+          message_id: cb.message && cb.message.message_id,
           text: B("hello"),
           reply_markup: mainKeyboard()
         });
