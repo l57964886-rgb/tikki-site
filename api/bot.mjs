@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 const TOKEN = process.env.TG_TOKEN || "";
 const BROADCAST_KEY = process.env.BROADCAST_KEY || "";
 const ADMIN_CHAT = process.env.ADMIN_CHAT_ID || "";   // куда присылать уведомления о комментариях
-const SITE = "https://tikki-trikki.ru";
+const SITE = "https://kingdom-of-miracle.ru";
 const API = SITE + "/account.php";
 const WELCOME_IMG = SITE + "/img/tikki.jpg";
 
@@ -136,7 +136,7 @@ button.danger:hover{background:rgba(255,46,99,.14)}
       <label for="nt">Название</label>
       <input id="nt" placeholder="Камило">
       <label for="nu">Ссылка</label>
-      <input id="nu" placeholder="https://tikki-trikki.ru/#play/s7/7">
+      <input id="nu" placeholder="https://kingdom-of-miracle.ru/#play/s7/7">
       <div class="row"><button id="addNew">Добавить в новинки</button></div>
       <div class="msg" id="msgNew"></div>
       <div class="list" id="listNew"></div>
@@ -171,7 +171,7 @@ button.danger:hover{background:rgba(255,46,99,.14)}
       <h2><span class="ic">SEND</span> Рассылка</h2>
       <p class="sub">Уйдёт всем, кто когда-либо запускал бота.</p>
       <label for="txt">Текст</label>
-      <textarea id="txt" placeholder="Привет, скучаешь? 🐞&#10;Новая серия — «Камило». Заходи:&#10;https://tikki-trikki.ru"></textarea>
+      <textarea id="txt" placeholder="Привет, скучаешь? 🐞&#10;Новая серия — «Камило». Заходи:&#10;https://kingdom-of-miracle.ru"></textarea>
       <div class="row">
         <button id="go">Отправить всем</button>
         <button class="ghost" id="cnt">Сколько подписчиков</button>
@@ -762,9 +762,9 @@ function mainKeyboard(){
 }
 
 const WELCOME = {
-  ru: (f) => `Привет, ${f}! Я Тикки, квами созидания ✨\n\nЖиву на tikki-trikki.ru: там все серии «Леди Баг и Супер-Кот» — 7 сезонов, спецэпизоды, фильм и 63 чиби.\n\nКнопки ниже ведут сразу в нужный раздел. А «🆕 Что нового» покажет свежие серии.`,
-  en: (f) => `Hi ${f}! I'm Tikki, the kwami of creation ✨\n\ntikki-trikki.ru has every Miraculous Ladybug episode — 7 seasons, specials, the movie and 63 chibi shorts.\n\nThe buttons below jump straight to a section. And “🆕 What's new” shows fresh episodes.`,
-  uk: (f) => `Привіт, ${f}! Я Тіккі, квамі створення ✨\n\nЖиву на tikki-trikki.ru: там усі серії «Леді Баг і Супер-Кіт» — 7 сезонів, спецепізоди, фільм і 63 чібі.\n\nКнопки нижче ведуть одразу в потрібний розділ. А «🆕 Що нового» покаже свіжі серії.`
+  ru: (f) => `Привет, ${f}! Я Тикки, квами созидания ✨\n\nЖиву на kingdom-of-miracle.ru: там все серии «Леди Баг и Супер-Кот» — 7 сезонов, спецэпизоды, фильм и 63 чиби.\n\nКнопки ниже ведут сразу в нужный раздел. А «🆕 Что нового» покажет свежие серии.`,
+  en: (f) => `Hi ${f}! I'm Tikki, the kwami of creation ✨\n\nkingdom-of-miracle.ru has every Miraculous Ladybug episode — 7 seasons, specials, the movie and 63 chibi shorts.\n\nThe buttons below jump straight to a section. And “🆕 What's new” shows fresh episodes.`,
+  uk: (f) => `Привіт, ${f}! Я Тіккі, квамі створення ✨\n\nЖиву на kingdom-of-miracle.ru: там усі серії «Леді Баг і Супер-Кіт» — 7 сезонів, спецепізоди, фільм і 63 чібі.\n\nКнопки нижче ведуть одразу в потрібний розділ. А «🆕 Що нового» покаже свіжі серії.`
 };
 const welcome = (first) => (WELCOME[CUR_LANG] || WELCOME.ru)(first);
 
@@ -1307,4 +1307,3 @@ export default async function handler(req, res) {
 
 // больше времени на ответ (Vercel Hobby разрешает до 60 с)
 export const config = { maxDuration: 30 };
-
