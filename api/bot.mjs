@@ -570,6 +570,28 @@ const PREMIUM_CONFIG = {
   promoDefaultDays: 30,
 };
 const premiumApi = new TelegramApi({ token: TOKEN, apiBase: "https://api.telegram.org" });
+const premiumGift = {
+  async create(items, createdBy) {
+    const j = await apiCall({ action: "prem_gift_create", items: items, createdBy: createdBy, sig: sig("prem_gift_create") });
+    return j || { ok: false };
+  },
+  async list() {
+    const j = await apiCall({ action: "prem_gift_list", sig: sig("prem_gift_list") });
+    return j || { ok: false };
+  },
+  async get(code) {
+    const j = await apiCall({ action: "prem_gift_get", code: code, sig: sig("prem_gift_get") });
+    return j || { ok: false };
+  },
+  async claim(payload) {
+    const j = await apiCall(Object.assign({ action: "prem_gift_claim", sig: sig("prem_gift_claim") }, payload || {}));
+    return j || { ok: false };
+  },
+  async revoke(code) {
+    const j = await apiCall({ action: "prem_gift_revoke", code: code, sig: sig("prem_gift_revoke") });
+    return j || { ok: false };
+  }
+};
 
 function premStoreFrom(data) {
   const mem = {
@@ -592,7 +614,7 @@ async function premiumLoad() {
   if (!j || !j.ok) return null;
   const data = j.data || {};
   const store = premStoreFrom(data);
-  const core = new PremiumBotCore({ api: premiumApi, store, config: PREMIUM_CONFIG, logger: console });
+  const core = new PremiumBotCore({ api: premiumApi, store, config: PREMIUM_CONFIG, logger: console, gift: premiumGift });
   const sess = data.sessions && typeof data.sessions === "object" ? data.sessions : {};
   const map = new Map();
   for (const k of Object.keys(sess)) map.set(Number(k), sess[k]);
@@ -1011,6 +1033,7 @@ async function handle(req, res) {
         { command: "lang", description: "Сменить язык / Change language" },
         { command: "buy", description: "Купить Premium Cherry" },
         { command: "orders", description: "Мои заказы и коды" },
+        { command: "redeem", description: "Подарочный код" },
       ],
     });
     const info = await tg("getWebhookInfo");
