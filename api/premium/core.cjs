@@ -59,6 +59,24 @@ function verifyIssuedLicense(code) {
   }
 }
 
+function normalizeGiftCode(value) {
+  return String(value === undefined || value === null ? "" : value)
+    .trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+function formatGiftCode(code) {
+  const c = normalizeGiftCode(code);
+  if (c.length <= 4) return c;
+  return c.slice(0, 4) + "-" + c.slice(4, 8) + (c.length > 8 ? "-" + c.slice(8) : "");
+}
+
+function randomGiftCode() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let s = "";
+  for (let i = 0; i < 8; i++) s += alphabet[crypto.randomInt(alphabet.length)];
+  return "GIFT" + s;
+}
+
 function modeLabel(mode) {
   return mode === "device" ? "устройство" : "аккаунт";
 }
@@ -80,6 +98,7 @@ class PremiumBotCore {
     this.logger = options.logger || console;
     this.issueLicense = options.issueLicense || issueLicense;
     this.sessions = new Map();
+    this.gift = options.gift || null;
   }
 
   now() {
@@ -238,8 +257,9 @@ class PremiumBotCore {
       return;
     }
     if (parsed.command === "cancel") {
+      const cancelled = this.sessions.get(Number(userId));
       this.sessions.delete(Number(userId));
-      await this.send(chatId, "Покупка отменена.");
+      await this.send(chatId, cancelled && cancelled.giftCode ? "Активация подарка отменена." : "Покупка отменена.");
       return;
     }
     if (parsed.command === "help") {
@@ -273,6 +293,11 @@ class PremiumBotCore {
       return;
     }
 
+    if (parsed.command === "redeem") {
+      await this.startGiftRedeem(message, parsed);
+      return;
+    }
+
     const adminCommands = [
       "promo_new",
       "promo_list",
@@ -280,6 +305,9 @@ class PremiumBotCore {
       "promo_reset",
       "retry",
       "sales",
+      "gift_new",
+      "gift_list",
+      "gift_del",
     ];
     if (adminCommands.includes(parsed.command)) {
       if (!this.isAdmin(userId)) {
@@ -321,6 +349,7 @@ class PremiumBotCore {
         "Промокод даёт скидку на покупку. Пароль TikTok, cookies и 2FA не нужны.",
         "",
         "/orders — посмотреть уже купленные лицензии.",
+        "/redeem КОД — активировать подарочный код Premium.",
         "/id — узнать свой Telegram ID для настройки админ-доступа.",
       ].join("\n")
     );
@@ -379,8 +408,80 @@ class PremiumBotCore {
       return;
     }
     session.bindingCode = code;
+    if (session.giftCode) {
+      await this.finishGift(session, chatId);
+      return;
+    }
     session.state = "summary";
     await this.sendSummary(session, chatId);
+  }
+
+  async startGiftRedeem(message, parsed) {
+    const userId = message.from && message.from.id;
+    const chatId = message.chat && message.chat.id;
+    if (!this.gift) {
+      await this.send(chatId, "Подарочные коды не подключены.");
+      return;
+    }
+    const code = normalizeGiftCode(parsed.args[0]);
+    if (!code) {
+      await this.send(chatId, "Формат: <code>/redeem КОД</code>");
+      return;
+    }
+    let got = null;
+    try { got = await this.gift.get(code); } catch (e) { this.logger.error("gift get error:", e.message); }
+    const item = got && got.ok ? got.item : null;
+    if (!item || Number(item.revoked) === 1 || item.used_at) {
+      await this.send(chatId, "Подарочный код не найден, отозван или уже использован.");
+      return;
+    }
+    const session = this.newSession(userId, chatId);
+    session.giftCode = code;
+    session.userName = String((message.from && (message.from.username || message.from.first_name)) || "").slice(0, 64);
+    await this.send(chatId, [
+      "<b>Подарочный Premium Cherry</b>",
+      "Код принят. Выберите, к чему привязать лицензию:",
+      "• <b>Аккаунт</b> — работает на нескольких телефонах с этим TikTok-аккаунтом.",
+      "• <b>Устройство</b> — только этот телефон.",
+    ].join("\n"), [
+      [{ text: "На аккаунт", callback_data: "mode:account" }],
+      [{ text: "На устройство", callback_data: "mode:device" }],
+      [{ text: "Отмена", callback_data: "cancel" }],
+    ]);
+  }
+
+  async finishGift(session, chatId) {
+    if (!this.gift) {
+      await this.send(chatId, "Подарочные коды не подключены.");
+      return;
+    }
+    let license;
+    try {
+      license = this.issueLicense(session.bindingCode, { mode: session.bindingMode });
+      if (!verifyIssuedLicense(license)) throw new Error("generated license signature did not verify");
+    } catch (failure) {
+      this.logger.error("gift license generation failed:", failure.message);
+      await this.send(chatId, "Не удалось создать код активации. Автор уже уведомлён; напишите ему.");
+      await this.notifyAdmins(`Подарочный код <code>${esc(formatGiftCode(session.giftCode))}</code> не активирован: ${esc(failure.message)}`);
+      return;
+    }
+    let claimed = null;
+    try {
+      claimed = await this.gift.claim({
+        code: session.giftCode, userId: session.userId, userName: session.userName || "",
+        bindingMode: session.bindingMode, bindingCode: session.bindingCode, license,
+      });
+    } catch (e) { this.logger.error("gift claim error:", e.message); }
+    if (!claimed || !claimed.ok) {
+      this.sessions.delete(Number(session.userId));
+      await this.send(chatId, "Подарочный код уже использован или отозван. Начните заново — /redeem КОД.");
+      return;
+    }
+    this.sessions.delete(Number(session.userId));
+    await this.sendLicense(chatId, {
+      bindingMode: session.bindingMode, bindingCode: session.bindingCode, license, finalPrice: 0, gift: true,
+    }, false);
+    await this.notifyAdmins(`Подарочный Premium активирован: код <code>${esc(formatGiftCode(session.giftCode))}</code>, ${modeLabel(session.bindingMode)} <code>${esc(formatCode(session.bindingCode))}</code>, пользователь ${session.userId}${session.userName ? " @" + esc(session.userName) : ""}.`);
   }
 
   quote(session) {
@@ -645,8 +746,9 @@ class PremiumBotCore {
       return;
     }
     if (data === "cancel") {
+      const cancelled = this.sessions.get(Number(userId));
       this.sessions.delete(Number(userId));
-      await this.send(chatId, "Покупка отменена.");
+      await this.send(chatId, cancelled && cancelled.giftCode ? "Активация подарка отменена." : "Покупка отменена.");
       return;
     }
     if (data.startsWith("mode:")) {
@@ -888,7 +990,7 @@ class PremiumBotCore {
     await this.send(
       chatId,
       [
-        repeat ? "<b>Код активации Premium Cherry</b>" : (Number(purchase.finalPrice) <= 0 ? "Premium Cherry выдан бесплатно по промокоду." : "Оплата получена. Premium Cherry готов к активации."),
+        repeat ? "<b>Код активации Premium Cherry</b>" : (purchase.gift ? "Premium Cherry активирован по подарочному коду." : (Number(purchase.finalPrice) <= 0 ? "Premium Cherry выдан бесплатно по промокоду." : "Оплата получена. Premium Cherry готов к активации.")),
         `Лицензия выпущена для ${target} <code>${esc(formatCode(purchase.bindingCode))}</code>.`,
         "<b>Код активации:</b>",
         `<code>${esc(purchase.license)}</code>`,
@@ -924,6 +1026,73 @@ class PremiumBotCore {
   }
 
   async handleAdminCommand(command, args, chatId) {
+    if (command === "gift_new") {
+      if (!this.gift) {
+        await this.send(chatId, "Подарочные коды не подключены.");
+        return;
+      }
+      const count = Math.min(50, Math.max(1, parseInt(args[0] || "5", 10) || 5));
+      const codes = [];
+      const seen = new Set();
+      while (codes.length < count) {
+        const c = randomGiftCode();
+        if (!seen.has(c)) { seen.add(c); codes.push(c); }
+      }
+      let res = null;
+      try {
+        res = await this.gift.create(codes.map(c => ({ code: c, createdAt: this.now(), createdBy: chatId })), chatId);
+      } catch (e) { this.logger.error("gift create error:", e.message); }
+      if (!res || !res.ok) {
+        await this.send(chatId, "Не удалось создать подарочные коды.");
+        return;
+      }
+      await this.send(chatId, [
+        "<b>Подарочные коды Premium Cherry</b>",
+        "Одноразовые, без срока. Получатель вводит в боте: <code>/redeem КОД</code>",
+        "",
+        ...codes.map(c => `<code>${formatGiftCode(c)}</code>`),
+      ].join("\n"));
+      return;
+    }
+    if (command === "gift_list") {
+      if (!this.gift) {
+        await this.send(chatId, "Подарочные коды не подключены.");
+        return;
+      }
+      let res = null;
+      try { res = await this.gift.list(); } catch (e) { this.logger.error("gift list error:", e.message); }
+      const items = res && res.ok && Array.isArray(res.items) ? res.items : [];
+      if (!items.length) {
+        await this.send(chatId, "Подарочных кодов пока нет.");
+        return;
+      }
+      const lines = ["<b>Подарочные коды</b>"];
+      for (const item of items.slice(0, 50)) {
+        let status;
+        if (Number(item.revoked) === 1) status = "отозван";
+        else if (item.used_at) status = "использован" + (item.used_by ? " (id " + item.used_by + (item.used_by_name ? ", @" + item.used_by_name : "") + ")" : "");
+        else status = "не использован";
+        lines.push(`<code>${esc(formatGiftCode(item.code))}</code> — ${esc(status)}`);
+      }
+      await this.send(chatId, lines.join("\n"));
+      return;
+    }
+    if (command === "gift_del") {
+      if (!this.gift) {
+        await this.send(chatId, "Подарочные коды не подключены.");
+        return;
+      }
+      if (!args[0]) {
+        await this.send(chatId, "Формат: <code>/gift_del КОД</code>");
+        return;
+      }
+      const code = normalizeGiftCode(args[0]);
+      let res = null;
+      try { res = await this.gift.revoke(code); } catch (e) { this.logger.error("gift revoke error:", e.message); }
+      if (res && res.ok) await this.send(chatId, `Подарочный код <code>${esc(formatGiftCode(code))}</code> отозван (если не был использован).`);
+      else await this.send(chatId, "Не получилось отозвать код.");
+      return;
+    }
     if (command === "promo_new") {
       if (args.length < 3) {
         await this.send(
