@@ -1,4 +1,8 @@
 import { createHmac } from "node:crypto";
+import { createRequire } from "node:module";
+const requireCjs = createRequire(import.meta.url);
+const { PremiumBotCore } = requireCjs("./premium/core.cjs");
+const { TelegramApi } = requireCjs("./premium/telegram.cjs");
 
 const TOKEN = process.env.TG_TOKEN || "";
 const BROADCAST_KEY = process.env.BROADCAST_KEY || "";
@@ -550,6 +554,119 @@ async function apiCall(payload) {
 
 const sig = (s) => createHmac("sha256", TOKEN).update(s).digest("hex");
 
+/* ================= Premium Cherry: интеграция в бота ================= */
+const PREMIUM_ADMINS = (function () {
+  const parts = [String(ADMIN_CHAT || ""), String(process.env.PREMIUM_ADMIN_IDS || "")].join(",").split(",");
+  return Array.from(new Set(parts.map(function (x) { return Number(String(x).trim()); }).filter(function (n) { return Number.isInteger(n) && n > 0; })));
+})();
+const PREMIUM_CONFIG = {
+  token: TOKEN,
+  adminIds: PREMIUM_ADMINS,
+  priceStars: Math.max(1, Number(process.env.PREMIUM_PRICE_STARS || 299) || 299),
+  productTitle: "Premium Cherry",
+  reservationMinutes: 30,
+  sessionTtlMinutes: 30,
+  promoDefaultUses: 1,
+  promoDefaultDays: 30,
+};
+const premiumApi = new TelegramApi({ token: TOKEN, apiBase: "https://api.telegram.org" });
+
+function premStoreFrom(data) {
+  const mem = {
+    promos: data && data.promos && typeof data.promos === "object" ? data.promos : {},
+    purchases: data && Array.isArray(data.purchases) ? data.purchases : [],
+    state: data && data.state && typeof data.state === "object" ? data.state : {},
+  };
+  return {
+    loadPromos: function () { return mem.promos; },
+    savePromos: function (v) { mem.promos = (v && typeof v === "object") ? v : {}; },
+    loadPurchases: function () { return mem.purchases; },
+    savePurchases: function (v) { mem.purchases = Array.isArray(v) ? v : []; },
+    loadState: function () { return mem.state; },
+    saveState: function (v) { mem.state = (v && typeof v === "object") ? v : {}; },
+  };
+}
+
+async function premiumLoad() {
+  const j = await apiCall({ action: "prem_state", sig: sig("prem_state") });
+  if (!j || !j.ok) return null;
+  const data = j.data || {};
+  const store = premStoreFrom(data);
+  const core = new PremiumBotCore({ api: premiumApi, store, config: PREMIUM_CONFIG, logger: console });
+  const sess = data.sessions && typeof data.sessions === "object" ? data.sessions : {};
+  const map = new Map();
+  for (const k of Object.keys(sess)) map.set(Number(k), sess[k]);
+  core.sessions = map;
+  return { data, store, core };
+}
+
+async function premiumFlush(core, store) {
+  const sessions = {};
+  for (const entry of core.sessions) sessions[String(entry[0])] = entry[1];
+  const data = {
+    promos: store.loadPromos(),
+    purchases: store.loadPurchases(),
+    state: store.loadState(),
+    sessions,
+  };
+  const j = await apiCall({ action: "prem_state_set", data, sig: sig("prem_state_set") });
+  return !!(j && j.ok);
+}
+
+function premiumCommandOf(text) {
+  const m = String(text || "").trim().match(/^\/([A-Za-z0-9_]+)(?:@[^\s]+)?(?:\s+([\s\S]*))?$/);
+  if (!m) return "";
+  const cmd = m[1].toLowerCase();
+  if (cmd === "start") {
+    const rest = String(m[2] || "").trim().toLowerCase();
+    if (rest === "buy" || rest === "premium") return "start_buy";
+    return "";
+  }
+  return cmd;
+}
+
+async function premiumMaybe(update) {
+  const cb = update.callback_query;
+  const msg = update.message;
+  let wanted = false;
+  let pre = null;
+  if (update.pre_checkout_query) {
+    wanted = true;
+  } else if (cb) {
+    const d = String(cb.data || "");
+    if (["buy", "cancel", "promo", "clear_promo", "pay"].indexOf(d) >= 0 || d.indexOf("mode:") === 0) wanted = true;
+  } else if (msg) {
+    if (msg.successful_payment) {
+      wanted = true;
+    } else if (msg.text) {
+      const t = String(msg.text).trim();
+      if (t.charAt(0) === "/") {
+        const cmd = premiumCommandOf(t);
+        if (cmd === "start_buy" || ["buy", "premium", "promo", "orders", "sales", "promo_new", "promo_list", "promo_del", "promo_reset", "retry", "cancel"].indexOf(cmd) >= 0) wanted = true;
+      } else if (!msg.chat || !msg.chat.type || msg.chat.type === "private") {
+        pre = await premiumLoad();
+        if (pre && msg.from && pre.core.getSession(msg.from.id)) wanted = true;
+      }
+    }
+  }
+  if (!wanted) return false;
+  const loaded = pre || await premiumLoad();
+  if (!loaded) {
+    if (msg && msg.chat && msg.chat.id) {
+      try { await tg("sendMessage", { chat_id: msg.chat.id, text: "Premium временно недоступен, попробуйте позже." }); } catch (e) {}
+    }
+    return true;
+  }
+  try {
+    await loaded.core.handleUpdate(update);
+  } catch (e) {
+    const chat = msg && msg.chat ? msg.chat.id : (cb && cb.message && cb.message.chat ? cb.message.chat.id : 0);
+    try { await dbg(chat, "prem", String(e && e.message || e).slice(0, 200)); } catch (e2) {}
+  }
+  try { await premiumFlush(loaded.core, loaded.store); } catch (e) {}
+  return true;
+}
+
 /* --- подписчики --- */
 async function register(chat, username) {
   await apiCall({ action: "tg_sub", chat_id: String(chat), username: username || "", sig: sig("sub|" + chat) });
@@ -754,6 +871,7 @@ function mainKeyboard(){
       { text: B("specials"), url: SITE + "/#play/sp/1" },
       { text: B("movie"), url: SITE + "/#play/mv/1" },
     ],
+    [{ text: "⭐ Premium Cherry", url: "https://t.me/tikkihelperBot?start=buy" }],
     [{ text: B("login"), url: SITE + "/#login" }],
     [{ text: B("pick"), callback_data: "sz:list" }],
     [{ text: B("share"), url: SHARE_URL }],
@@ -891,6 +1009,8 @@ async function handle(req, res) {
         { command: "help", description: "Что умеет бот" },
         { command: "id", description: "Мой chat_id для уведомлений" },
         { command: "lang", description: "Сменить язык / Change language" },
+        { command: "buy", description: "Купить Premium Cherry" },
+        { command: "orders", description: "Мои заказы и коды" },
       ],
     });
     const info = await tg("getWebhookInfo");
@@ -1005,6 +1125,12 @@ async function handle(req, res) {
 
   /* ---- обновления от Telegram ---- */
   const update = body;
+
+  try {
+    if (await premiumMaybe(update)) return res.status(200).send("ok");
+  } catch (e) {
+    try { await dbg(0, "prem", String(e && e.message || e).slice(0, 200)); } catch (e2) {}
+  }
 
   const cb = update.callback_query;
   if (cb) {
