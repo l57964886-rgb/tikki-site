@@ -1000,7 +1000,7 @@ async function handle(req, res) {
     const host = req.headers.host;
     const url = `https://${host}/api/bot`;
     const me = await tg("getMe");
-    const hook = await tg("setWebhook", { url, allowed_updates: ["message", "callback_query"] });
+    const hook = await tg("setWebhook", { url, allowed_updates: ["message", "callback_query", "pre_checkout_query"] });
     const cmds = await tg("setMyCommands", {
       commands: [
         { command: "start", description: "Главное меню" },
