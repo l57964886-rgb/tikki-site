@@ -407,7 +407,7 @@ class PremiumBotCore {
 
   summaryKeyboard(session, quote) {
     const rows = [
-      [{ text: `Оплатить ${quote.pricing.finalPrice} ⭐`, callback_data: "pay" }],
+      [{ text: quote.pricing.finalPrice <= 0 ? "Получить бесплатно" : `Оплатить ${quote.pricing.finalPrice} ⭐`, callback_data: "pay" }],
     ];
     if (quote.promo) {
       rows.push([
@@ -427,6 +427,7 @@ class PremiumBotCore {
       return;
     }
     const quote = this.quote(session);
+    const priceLabel = quote.pricing.finalPrice <= 0 ? "бесплатно" : quote.pricing.finalPrice + " ⭐";
     const lines = [
       "<b>Проверьте заказ</b>",
       `Привязка: <b>${modeLabel(session.bindingMode)}</b> · <code>${esc(formatCode(session.bindingCode))}</code>`,
@@ -434,14 +435,14 @@ class PremiumBotCore {
     ];
     if (quote.promo) {
       lines.push(`Промокод <code>${esc(quote.promo.code)}</code>: −${quote.pricing.discount} ⭐`);
-      lines.push(`<b>К оплате: ${quote.pricing.finalPrice} ⭐</b>`);
+      lines.push(`<b>К оплате: ${priceLabel}</b>`);
     } else {
-      lines.push(`<b>К оплате: ${quote.basePrice} ⭐</b>`);
+      lines.push(`<b>К оплате: ${priceLabel}</b>`);
     }
     if (quote.droppedCode) {
       lines.push(`Промокод <code>${esc(quote.droppedCode)}</code> больше недоступен.`);
     }
-    lines.push("После оплаты бот выдаст код активации Premium Cherry.");
+    lines.push(quote.pricing.finalPrice <= 0 ? "Нажмите «Получить бесплатно» — бот сразу выдаст код активации." : "После оплаты бот выдаст код активации Premium Cherry.");
     await this.send(
       chatId,
       lines.join("\n"),
@@ -525,6 +526,46 @@ class PremiumBotCore {
     const purchases = this.store.loadPurchases();
     purchases.push(purchase);
     this.store.savePurchases(purchases);
+
+    if (purchase.finalPrice <= 0) {
+      const freePromos = this.store.loadPromos();
+      const freePromo = purchase.promoCode ? freePromos[purchase.promoCode] : null;
+      let freeLicense;
+      try {
+        freeLicense = this.issueLicense(purchase.bindingCode, { mode: purchase.bindingMode });
+        if (!verifyIssuedLicense(freeLicense)) {
+          throw new Error("generated license signature did not verify");
+        }
+      } catch (failure) {
+        this.logger.error("free license generation failed for", purchase.id, failure.message);
+        purchase.status = "paid_error";
+        purchase.paidAt = now;
+        purchase.error = failure.message;
+        this.store.savePurchases(purchases);
+        await this.send(chatId, "Не удалось создать код активации. Автор уже уведомлён; напишите ему.");
+        await this.notifyAdmins(
+          `Бесплатный заказ <code>${esc(purchase.id)}</code> не выдан: ${esc(failure.message)}`
+        );
+        return;
+      }
+      purchase.status = "paid";
+      purchase.license = freeLicense;
+      purchase.paidAt = now;
+      if (freePromo) {
+        freePromo.usedCount = (Number(freePromo.usedCount) || 0) + 1;
+        this.store.savePromos(freePromos);
+      }
+      this.store.savePurchases(purchases);
+      this.sessions.delete(Number(session.userId));
+      await this.sendLicense(chatId, purchase, false);
+      await this.notifyAdmins(
+        `Бесплатный Premium Cherry: заказ <code>${esc(purchase.id)}</code>, `
+        + `${modeLabel(purchase.bindingMode)} <code>${esc(formatCode(purchase.bindingCode))}</code>`
+        + (purchase.promoCode ? `, промокод <code>${esc(purchase.promoCode)}</code>` : "")
+        + "."
+      );
+      return;
+    }
 
     session.state = "invoice_sent";
     session.purchaseId = purchase.id;
@@ -847,7 +888,7 @@ class PremiumBotCore {
     await this.send(
       chatId,
       [
-        repeat ? "<b>Код активации Premium Cherry</b>" : "Оплата получена. Premium Cherry готов к активации.",
+        repeat ? "<b>Код активации Premium Cherry</b>" : (Number(purchase.finalPrice) <= 0 ? "Premium Cherry выдан бесплатно по промокоду." : "Оплата получена. Premium Cherry готов к активации."),
         `Лицензия выпущена для ${target} <code>${esc(formatCode(purchase.bindingCode))}</code>.`,
         "<b>Код активации:</b>",
         `<code>${esc(purchase.license)}</code>`,
