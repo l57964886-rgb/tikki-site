@@ -14,10 +14,10 @@ function isValidPromoCode(code) {
 function discountFor(promo, priceStars) {
   const value = Number(promo.value);
   if (promo.type === "percent") {
-    const finalPrice = Math.max(1, Math.round(priceStars * (100 - value) / 100));
+    const finalPrice = Math.max(0, Math.round(priceStars * (100 - value) / 100));
     return { discount: priceStars - finalPrice, finalPrice };
   }
-  const finalPrice = Math.max(1, priceStars - value);
+  const finalPrice = Math.max(0, priceStars - value);
   return { discount: priceStars - finalPrice, finalPrice };
 }
 
@@ -65,12 +65,12 @@ function createPromo(input) {
   if (!Number.isFinite(value) || value <= 0) {
     throw new Error("Размер скидки должен быть положительным числом");
   }
-  if (type === "percent" && (value > 99 || Math.floor(value) !== value)) {
-    throw new Error("Процент должен быть целым от 1 до 99");
+  if (type === "percent" && (value > 100 || Math.floor(value) !== value)) {
+    throw new Error("Процент должен быть целым от 1 до 100");
   }
   if (type === "fixed"
-      && (value >= priceStars || Math.floor(value) !== value)) {
-    throw new Error("Фиксированная скидка должна быть меньше цены");
+      && (value > priceStars || Math.floor(value) !== value)) {
+    throw new Error("Фиксированная скидка должна быть не больше цены");
   }
   const maxUses = Number(input.uses);
   if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 100000) {
